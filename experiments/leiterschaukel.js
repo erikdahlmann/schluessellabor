@@ -397,12 +397,13 @@ export default {
     // ======================= Ansicht 3D =======================
     async function view3d(box, MM) {
       const { createLab, mats, cable, powerSupply, arrow, label, glowPool } = await import('../js/lib/lab3d.js');
-      const lab = await createLab(box, { cam: [0.42, 0.36, 0.55], target: [0.05, 0.13, 0], table: [2, 1.4], bloom: [0.5, 0.4, 0.88], room: 0.55, minDist: 0.15, maxDist: 2.5, fov: 36 });
+      const G3 = await import('../js/lib/geraete.js');
+      const lab = await createLab(box, { cam: [0.36, 0.36, 0.8], target: [-0.03, 0.155, 0], table: [2, 1.4], bloom: [0.5, 0.4, 0.88], room: 0.55, minDist: 0.15, maxDist: 2.5, fov: 36 });
       const { THREE, scene } = lab; const M = mats(THREE);
       box.insertAdjacentHTML('beforeend', '<div class="hint">Drehen: ziehen · Zoom: Mausrad</div>');
       const YP = 0.30, YR = YP - LW;                                      // Aufhängung, Stab in Ruhe
       // Stativ
-      const base = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.012, 0.16), M.housing); base.position.set(-0.16, 0.006, -0.12); base.castShadow = base.receiveShadow = true; scene.add(base);
+      const base = G3.stativ(THREE, 0.05, { r: 0.075, stange: 0.006 }); base.position.set(-0.16, 0, -0.12); scene.add(base); { const m = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.028, 0.024), M.housing); m.position.set(-0.16, YP + 0.01, -0.12); scene.add(m); const k = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.014, 24), M.knob); k.rotation.x = Math.PI / 2; k.position.set(-0.16, YP + 0.01, -0.101); scene.add(k); }
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.34, 16), M.steel); post.position.set(-0.16, 0.17, -0.12); scene.add(post);
       const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.18, 16), M.steel); arm.rotation.z = Math.PI / 2; arm.position.set(-0.075, YP + 0.01, -0.12); scene.add(arm);
       const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.3, 16), M.steel); bar.rotation.x = Math.PI / 2; bar.position.set(0, YP + 0.01, 0.0); scene.add(bar);
@@ -411,12 +412,12 @@ export default {
       // Schaukel (dreht sich um die z-Achse durch die Aufhängung)
       const swing = new THREE.Group(); swing.position.set(0, YP, 0); scene.add(swing);
       const wireMat = new THREE.MeshStandardMaterial({ color: 0xd0d4d8, metalness: 1, roughness: 0.3 });
-      for (const z of [-0.055, 0.055]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.0007, 0.0007, LW, 6), wireMat); w.position.set(0, -LW / 2, z); swing.add(w); }
+      for (const z of [-0.055, 0.055]) { const h = new THREE.Mesh(new THREE.TorusGeometry(0.0035, 0.0009, 10, 28), wireMat); h.position.set(0, -LW, z); swing.add(h); const w = new THREE.Mesh(new THREE.CylinderGeometry(0.0009, 0.0009, LW, 12), wireMat); w.position.set(0, -LW / 2, z); swing.add(w); }
       const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.0025, 0.14, 24), M.copper); rod.rotation.x = Math.PI / 2; rod.position.y = -LW; rod.castShadow = true; swing.add(rod);
       // Magnete (auf der Seite liegend: Schenkel oben/unten, Joch hinten in +x)
       const magG = new THREE.Group(); scene.add(magG);
-      const matR = new THREE.MeshStandardMaterial({ color: 0xc4231b, roughness: 0.45 }), matG = new THREE.MeshStandardMaterial({ color: 0x2f8a3c, roughness: 0.45 }), matY = new THREE.MeshStandardMaterial({ color: 0x3a3f44, roughness: 0.4, metalness: 0.5 });
-      const block = new THREE.Mesh(new THREE.BoxGeometry(0.2, YR - 0.051, 0.12), new THREE.MeshStandardMaterial({ color: 0x6b5236, roughness: 0.85 })); block.position.set(0.04, (YR - 0.051) / 2, 0); block.castShadow = block.receiveShadow = true; scene.add(block);
+      const matR = new THREE.MeshStandardMaterial({ color: 0xb3201a, roughness: 0.38 }), matG = new THREE.MeshStandardMaterial({ color: 0x1f7a38, roughness: 0.38 }), matY = new THREE.MeshStandardMaterial({ color: 0x3a3f44, roughness: 0.4, metalness: 0.5 });
+      const block = new THREE.Mesh(new THREE.BoxGeometry(0.2, YR - 0.051, 0.12), new THREE.MeshStandardMaterial({ color: 0xa87c4c, roughness: 0.62 })); block.position.set(0.04, (YR - 0.051) / 2, 0); block.castShadow = block.receiveShadow = true; scene.add(block);
       const legsTop = [], legsBot = [];
       function buildMagnets() {
         magG.clear(); legsTop.length = legsBot.length = 0;
@@ -426,7 +427,7 @@ export default {
           const b = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.016, 0.03), matG); b.position.set(0.035, YR - 0.043, 0);
           const y = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.102, 0.03), matY); y.position.set(0.122, YR, 0);
           for (const m of [t, b, y]) { m.castShadow = m.receiveShadow = true; g.add(m); }
-          legsTop.push(t); legsBot.push(b);
+          legsTop.push(t); legsBot.push(b); if (i === S.nMag - 1) for (const [m, o] of [[t, 1], [b, 0]]) { const s = G3.schrift(THREE, (o ? S.nTop : !S.nTop) ? 'N' : 'S', { w: 0.014, h: 0.014, dick: 700, gr: 0.95 }); s.position.set(-0.06, 0, 0.0154); m.add(s); }
         }
         for (const m of legsTop) m.material = S.nTop ? matR : matG; for (const m of legsBot) m.material = S.nTop ? matG : matR;
       }
@@ -434,10 +435,10 @@ export default {
       const lN = label(THREE, 'N', { color: '#ffffff', size: 0.016 }), lS = label(THREE, 'S', { color: '#ffffff', size: 0.016 }); scene.add(lN, lS);
       // Netzgerät und Kabel
       const psu = powerSupply(THREE, { w: 0.26, h: 0.13, d: 0.2, label: 'Hochstrom-Netzgerät', displays: 1, knobs: 2, sockets: ['red', 'black'] });
-      psu.position.set(-0.32, 0, 0.12); psu.rotation.y = 0.5; scene.add(psu); scene.updateMatrixWorld(true);
+      psu.position.set(-0.35, 0, 0.1); psu.rotation.y = 0.35; scene.add(psu); scene.updateMatrixWorld(true);
       const amp = powerSupply(THREE, { w: 0.24, h: 0.11, d: 0.18, label: 'µV-Verstärker ×10⁴', displays: 1, knobs: 2, sockets: ['red', 'black'], color: 'light', dispColor: ['#7dffb8', '#081210'] });
-      amp.position.set(-0.32, 0, 0.12); amp.rotation.y = 0.5; scene.add(amp);
-      const sens = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.04), M.housing); sens.position.set(-0.17, YR, 0.0); scene.add(sens);
+      amp.position.set(-0.35, 0, 0.1); amp.rotation.y = 0.35; scene.add(amp);
+      const sens = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.04), M.housing); sens.position.set(-0.17, YR, 0.0); scene.add(sens); const sensSt = G3.stativ(THREE, YR - 0.014, { r: 0.03, stange: 0.004 }); sensSt.position.set(-0.17, 0, 0); scene.add(sensSt);
       const sensF = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.004, 20), M.steel); sensF.rotation.z = Math.PI / 2; sensF.position.set(-0.153, YR, 0); scene.add(sensF);
       const wp = o => o.getWorldPosition(new THREE.Vector3());
       const tA = wp(posts[0]).add(new THREE.Vector3(0, 0.01, 0)), tB = wp(posts[1]).add(new THREE.Vector3(0, 0.01, 0));
@@ -469,7 +470,7 @@ export default {
         psu.displays[0].draw((S.on ? S.I : 0).toFixed(2), 'A'); psu.setKnob(0, S.I / IMAX); amp.displays[0].draw(fmt(S.U * GAIN, 2), 'V');
         magG.position.x = shiftM(); block.position.x = 0.04 + shiftM();
         const zl = (S.nMag * 0.032) / 2 + 0.01;
-        lN.position.set(-0.03 + shiftM(), YR + (S.nTop ? 0.062 : -0.062), zl); lS.position.set(-0.03 + shiftM(), YR + (S.nTop ? -0.062 : 0.062), zl);
+        lN.visible = lS.visible = false; lN.position.set(-0.03 + shiftM(), YR + (S.nTop ? 0.062 : -0.062), zl); lS.position.set(-0.03 + shiftM(), YR + (S.nTop ? -0.062 : 0.062), zl);
         modelG.visible = model; if (!model) return;
         const rodPos = new THREE.Vector3(LW * Math.sin(S.phi), YP - LW * Math.cos(S.phi), 0);
         const down = bd(), ie = Ieff();

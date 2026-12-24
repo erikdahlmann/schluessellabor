@@ -323,18 +323,15 @@ export default {
     // ======================= Ansicht 3D =======================
     async function view3d(box, MM) {
       const { createLab, mats, cable, label, arrow, glowPool, makeDisplay } = await import('../js/lib/lab3d.js');
-      const lab = await createLab(box, { cam: [0.4, 0.46, 0.86], target: [0.06, 0.2, 0], table: [1.6, 1.2], bloom: [0.6, 0.4, 0.88], room: 0.6, minDist: 0.2, maxDist: 2.2, fov: 38 });
+      const G3 = await import('../js/lib/geraete.js');
+      const lab = await createLab(box, { cam: [0.36, 0.5, 1.08], target: [0.09, 0.235, 0], table: [1.6, 1.2], bloom: [0.6, 0.4, 0.88], room: 0.6, minDist: 0.2, maxDist: 2.2, fov: 38 });
       const { THREE, scene } = lab; const M = mats(THREE);
       box.insertAdjacentHTML('beforeend', '<div class="hint">Drehen: ziehen · Zoom: Mausrad</div>');
       const add = (geo, mat, x, y, z, parent = scene) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = !mat.transparent; parent.add(m); return m; };
       const B0 = 0.03, CT = B0 + COIL_H;                       // Sockelhöhe, Spulenoberkante
-      add(new THREE.BoxGeometry(0.26, B0, 0.26), new THREE.MeshStandardMaterial({ color: 0x6b5139, roughness: 0.8 }), 0, B0 / 2, 0);
-      const coil = add(new THREE.CylinderGeometry(0.07, 0.07, COIL_H, 48, 1, true), M.copper, 0, B0 + COIL_H / 2, 0);
-      const wc = document.createElement('canvas'); wc.width = 64; wc.height = 256; const wg = wc.getContext('2d'); wg.fillStyle = '#b8692f'; wg.fillRect(0, 0, 64, 256); wg.strokeStyle = 'rgba(60,25,5,.6)'; for (let y = 0; y < 256; y += 4) { wg.beginPath(); wg.moveTo(0, y); wg.lineTo(64, y + 1); wg.stroke(); }
-      const wt = new THREE.CanvasTexture(wc); wt.wrapS = wt.wrapT = THREE.RepeatWrapping; wt.repeat.set(6, 1); wt.colorSpace = THREE.SRGBColorSpace;
-      coil.material = new THREE.MeshStandardMaterial({ map: wt, metalness: 0.8, roughness: 0.35, side: THREE.DoubleSide });
-      for (const y of [B0, CT]) { const rim = add(new THREE.CylinderGeometry(0.075, 0.075, 0.006, 48), M.black, 0, y, 0); }
-      add(new THREE.BoxGeometry(0.025, COIL_H + CORE + 0.01, 0.025), new THREE.MeshStandardMaterial({ color: 0x4a5258, metalness: 0.7, roughness: 0.4 }), 0, B0 + (COIL_H + CORE + 0.01) / 2, 0);
+      add(new THREE.BoxGeometry(0.26, B0, 0.26), new THREE.MeshStandardMaterial({ color: 0xa87c4c, roughness: 0.6 }), 0, B0 / 2, 0);
+      { const c = G3.spule(THREE, { L: COIL_H + 0.006, r: 0.068, ri: 0.02, draht: 0.003, text: '500 Wdg.' }); c.position.set(0, B0 + COIL_H / 2, 0); scene.add(c); }
+      add(new THREE.BoxGeometry(0.025, COIL_H + CORE + 0.01, 0.025), G3.bleche(THREE), 0, B0 + (COIL_H + CORE + 0.01) / 2, 0);
       // Maßstab
       const sc = document.createElement('canvas'); sc.width = 64; sc.height = 640; const sg = sc.getContext('2d'); sg.fillStyle = '#efece4'; sg.fillRect(0, 0, 64, 640); sg.fillStyle = '#222'; sg.font = '20px "IBM Plex Sans"';
       for (let i = 0; i <= 30; i++) { const y = 630 - i * 20; sg.fillRect(0, y, i % 5 ? 14 : 26, 2); if (i % 5 === 0) sg.fillText(String(i), 30, y + 7); }
@@ -352,10 +349,10 @@ export default {
       }
       // Stelltrafo
       const st = new THREE.Group(); st.position.set(0.32, 0, -0.05); st.rotation.y = -0.5; scene.add(st);
-      add(new THREE.BoxGeometry(0.2, 0.14, 0.2), M.housing, 0, 0.07, 0, st);
+      add(new THREE.BoxGeometry(0.2, 0.14, 0.2), new THREE.MeshStandardMaterial({ color: 0x46525c, roughness: 0.48, metalness: 0.2 }), 0, 0.07, 0, st); add(new THREE.BoxGeometry(0.186, 0.126, 0.003), M.front, 0, 0.07, 0.1, st); { const t = G3.schrift(THREE, 'Stelltransformator', { w: 0.13, h: 0.014 }); t.position.set(0, 0.122, 0.102); st.add(t); const w = G3.schrift(THREE, 'nur Lehrerversuch', { w: 0.1, h: 0.012, farbe: '#111', bg: '#f0c419' }); w.position.set(-0.02, 0.03, 0.102); st.add(w); }
       const knob = add(new THREE.CylinderGeometry(0.035, 0.038, 0.025, 32), M.knob, 0, 0.152, 0, st);
       const kmark = add(new THREE.BoxGeometry(0.004, 0.004, 0.03), new THREE.MeshBasicMaterial({ color: 0xffffff }), 0, 0.166, 0.015, knob.parent);
-      const disp = makeDisplay(THREE, 256, 96); const dm = add(new THREE.PlaneGeometry(0.09, 0.034), new THREE.MeshBasicMaterial({ map: disp.tex, toneMapped: false }), -0.03, 0.09, 0.1005, st);
+      const disp = makeDisplay(THREE, 256, 96); const dm = add(new THREE.PlaneGeometry(0.09, 0.034), new THREE.MeshBasicMaterial({ map: disp.tex, toneMapped: false }), -0.03, 0.085, 0.1025, st);
       const lampM = new THREE.MeshBasicMaterial({ color: 0x5a1a14, toneMapped: false }); add(new THREE.SphereGeometry(0.007, 16, 12), lampM, 0.06, 0.09, 0.1, st);
       scene.add(cable(THREE, new THREE.Vector3(0.2, 0.04, 0.04), new THREE.Vector3(0.08, 0.02, 0.06), 0xc4231b, 0.02), cable(THREE, new THREE.Vector3(0.21, 0.04, 0.0), new THREE.Vector3(0.08, 0.02, 0.02), 0x151515, 0.02));
       // Modell
@@ -473,15 +470,16 @@ export default {
     }
     async function view3dH(box, MM) {
       const { createLab, mats, cable, label, arrow, glowPool, powerSupply } = await import('../js/lib/lab3d.js');
-      const lab = await createLab(box, { cam: [-0.05, 0.42, 0.78], target: [-0.08, 0.16, 0], table: [1.6, 1.2], bloom: [0.5, 0.4, 0.9], room: 0.6, minDist: 0.2, maxDist: 2.2, fov: 38 });
+      const G3 = await import('../js/lib/geraete.js');
+      const lab = await createLab(box, { cam: [0.09, 0.33, 0.98], target: [0.03, 0.19, 0], table: [1.6, 1.2], bloom: [0.5, 0.4, 0.9], room: 0.6, minDist: 0.2, maxDist: 2.2, fov: 38 });
       const { THREE, scene } = lab; const M = mats(THREE);
       box.insertAdjacentHTML('beforeend', '<div class="hint">Drehen: ziehen · Zoom: Mausrad · Taster in der Bedienleiste gedrückt halten</div>');
       const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
       const YA = 0.08, XE = 0;                                    // Kernachse, Spulenende (Ringseite)
-      const wood = new THREE.MeshStandardMaterial({ color: 0x6b5139, roughness: 0.8 });
+      const wood = new THREE.MeshStandardMaterial({ color: 0xa87c4c, roughness: 0.6 });
       add(new THREE.BoxGeometry(0.02, YA - 0.06, 0.08), wood, 0.03, (YA - 0.06) / 2, 0); add(new THREE.BoxGeometry(0.02, YA - 0.06, 0.08), wood, 0.13, (YA - 0.06) / 2, 0); add(new THREE.BoxGeometry(0.016, YA - 0.012, 0.03), wood, -0.31, (YA - 0.012) / 2, 0);
-      const coil = add(new THREE.CylinderGeometry(0.06, 0.06, 0.16, 48), M.copper, 0.08, YA, 0); coil.rotation.z = Math.PI / 2;
-      add(new THREE.BoxGeometry(0.51, 0.024, 0.024), new THREE.MeshStandardMaterial({ color: 0x4a5258, metalness: 0.7, roughness: 0.4 }), -0.075, YA, 0);
+      { const c = G3.spule(THREE, { L: 0.16, r: 0.052, ri: 0.02, draht: 0.0032, text: '500 Wdg.', buchsen: true }); c.rotation.z = Math.PI / 2; c.position.set(0.08, YA, 0); c.schild.rotation.z = -Math.PI / 2; scene.add(c); }
+      add(new THREE.BoxGeometry(0.51, 0.024, 0.024), G3.bleche(THREE), -0.075, YA, 0);
       // Galgen
       add(new THREE.BoxGeometry(0.01, 0.48, 0.01), M.steel, 0.065, 0.24, -0.1); add(new THREE.BoxGeometry(0.01, 0.01, 0.12), M.steel, 0.065, 0.48, -0.04); add(new THREE.BoxGeometry(0.2, 0.008, 0.008), M.steel, -0.03, 0.48, 0.0);
       const ringG = new THREE.Group(); scene.add(ringG);
@@ -491,14 +489,14 @@ export default {
         for (const r of [0.0275, 0.0225]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.01, 48, 1, true, th0, tl), m); c.material.side = THREE.DoubleSide; ringG.add(c); }
         for (const y of [-0.005, 0.005]) { const t = new THREE.Mesh(new THREE.RingGeometry(0.0225, 0.0275, 48, 1, th0, tl), m); t.rotation.x = -Math.PI / 2; t.position.y = y; t.material.side = THREE.DoubleSide; ringG.add(t); }
         ringG.rotation.z = Math.PI / 2; }
-      const thr = [new THREE.Vector3(), new THREE.Vector3()].map(() => { const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]); const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xdddddd })); scene.add(l); return l; });
+      const thr = [new THREE.Vector3(), new THREE.Vector3()].map(() => { const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]); const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xf2eee2 })); scene.add(l); return l; });
       // Maßstab
       const scv = document.createElement('canvas'); scv.width = 512; scv.height = 48; const sg = scv.getContext('2d'); sg.fillStyle = '#efece4'; sg.fillRect(0, 0, 512, 48); sg.fillStyle = '#222'; sg.font = '18px "IBM Plex Sans"';
       for (let c = 0; c <= 17; c++) { const x = 500 - c * 28; sg.fillRect(x, 0, 2, c % 5 ? 12 : 22); if (c % 5 === 0) sg.fillText(String(c), x - 6, 42); }
       const stx = new THREE.CanvasTexture(scv); stx.colorSpace = THREE.SRGBColorSpace;
       const ruler = add(new THREE.PlaneGeometry(0.183, 0.017), new THREE.MeshStandardMaterial({ map: stx }), -0.09, YA - 0.045, 0.035); ruler.rotation.x = -0.4;
-      const ak = powerSupply(THREE, { label: 'Akku · Taster', displays: 2, knobs: 1, w: 0.22, h: 0.12, d: 0.16 }); ak.position.set(0.32, 0, 0.05); ak.rotation.y = -0.5; scene.add(ak);
-      scene.add(cable(THREE, ak.socketWorld(0), new THREE.Vector3(0.16, YA - 0.04, 0.03), 0xc4231b, 0.03), cable(THREE, ak.socketWorld(1), new THREE.Vector3(0.16, YA - 0.04, -0.03), 0x151515, 0.03));
+      const ak = powerSupply(THREE, { label: 'Akku · Taster', displays: 2, knobs: 1, w: 0.22, h: 0.12, d: 0.16 }); ak.position.set(0.37, 0, 0.06); ak.rotation.y = -0.4; scene.add(ak);
+      scene.add(cable(THREE, ak.socketWorld(0), new THREE.Vector3(0.157, YA - 0.028, 0.063), 0xc4231b, 0.03), cable(THREE, ak.socketWorld(1), new THREE.Vector3(0.157, YA + 0.03, 0.063), 0x151515, 0.05));
       const modelG = new THREE.Group(); scene.add(modelG);
       const lineMat = new THREE.LineBasicMaterial({ color: 0x86dcff, transparent: true, opacity: 0.5, toneMapped: false });
       for (let k = 1; k <= 3; k++) for (let j = 0; j < 6; j++) { const a = j / 6 * Math.PI * 2, r = 0.04 * k;

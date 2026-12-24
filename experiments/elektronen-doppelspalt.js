@@ -43,7 +43,7 @@ const svgB = () => `
 <path d="M915 70 A110 110 0 0 1 915 230" fill="none" stroke="#7dffb8" stroke-width="5" opacity=".6" filter="url(#bGl)"/><text x="925" y="250" fill="#8e979d" font-size="11">Schirm</text>
 <line x1="582" y1="150" x2="648" y2="150" stroke="#86dcff" stroke-width="2" opacity=".7"/>
 <g id="bCones" opacity="0" stroke="#c7b6ff" stroke-width="1.4" fill="none"></g>
-<text id="bUT" x="600" y="100" fill="#ece6dc" font-size="13" font-family="IBM Plex Mono, monospace"></text>
+<text id="bUT" x="560" y="66" fill="#ece6dc" font-size="13" font-family="IBM Plex Mono, monospace"></text>
 <text x="700" y="290" fill="#8e979d" font-size="11" text-anchor="middle">L = 13,5 cm (Folie bis Schirm)</text>
 <text x="40" y="34" fill="#8e979d" font-size="13">Leuchtschirm von vorn</text>
 <foreignObject x="40" y="44" width="440" height="440"><canvas xmlns="http://www.w3.org/1999/xhtml" id="bCv" width="440" height="440" style="width:100%;height:100%;display:block"></canvas></foreignObject>
@@ -55,9 +55,9 @@ const svgB = () => `
 <g id="bLat" opacity="0">
   <rect x="540" y="320" width="420" height="270" rx="8" fill="#0a0c0e" stroke="#5a4b8a"/>
   <text x="556" y="344" fill="#c7b6ff" font-size="13">Graphit: Netzebenen mit zwei Abständen</text>
-  <g id="bHex" stroke="#86dcff" stroke-width="1.2" fill="none"></g>
-  <text x="556" y="566" fill="#c7c1b7" font-size="12">Bragg: λ = 2d·sin θ, Ablenkung 2θ. Viele kleine Kristalle in allen Lagen</text>
-  <text x="556" y="582" fill="#c7c1b7" font-size="12">→ die gebeugten Strahlen liegen auf Kegelmänteln → Ringe.</text>
+  <g id="bHex" fill="none"></g>
+  <text x="556" y="566" fill="#c7c1b7" font-size="12">Bragg: λ = 2d·sin θ, Ablenkung 2θ. Viele kleine Kristalle in allen Lagen:</text>
+  <text x="556" y="582" fill="#c7c1b7" font-size="12">Die gebeugten Strahlen bilden Kegel, auf dem Schirm entstehen Ringe.</text>
 </g>
 <text id="bInfo" x="560" y="330" fill="#c9c3ba" font-size="13"></text>
 </svg>`;
@@ -336,7 +336,8 @@ export default {
     // ======================= Ansicht 3D =======================
     async function view3d(box, MM) {
       const { createLab, mats, cable, powerSupply, label, glassMaterial, glowPool } = await import('../js/lib/lab3d.js');
-      const lab = await createLab(box, { cam: [0.1, 0.42, 0.95], target: [0.15, 0.17, 0], table: [2.2, 1.4], bloom: [0.9, 0.5, 0.8], room: 0.2, minDist: 0.15, maxDist: 3, fov: 36 });
+      const G3 = await import('../js/lib/geraete.js');
+      const lab = await createLab(box, { cam: [0.08, 0.4, 1.12], target: [0.08, 0.15, 0.03], table: [2.2, 1.4], bloom: [0.9, 0.5, 0.8], room: 0.2, minDist: 0.15, maxDist: 3, fov: 36 });
       const { THREE, scene } = lab; const M = mats(THREE);
       box.insertAdjacentHTML('beforeend', '<div class="hint">Drehen: ziehen · Zoom: Mausrad · Gemessen wird im 2D-Aufbau</div>');
       const Y = 0.17, XK = -0.32, XS = -0.08, XD = 0.52, R = 0.04;
@@ -349,7 +350,7 @@ export default {
       const anode = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.003, 32), M.steel); anode.rotation.z = Math.PI / 2; anode.position.set(XK + 0.06, Y, 0); scene.add(anode);
       // Spaltfolie und Linsen
       const foil = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.002, 32), M.copper); foil.rotation.z = Math.PI / 2; foil.position.set(XS, Y, 0); scene.add(foil);
-      for (const x of [0.12, 0.27]) { const coil = new THREE.Mesh(new THREE.TorusGeometry(R + 0.012, 0.01, 12, 40), M.copper); coil.rotation.y = Math.PI / 2; coil.position.set(x, Y, 0); coil.castShadow = true; scene.add(coil); }
+      for (const x of [0.12, 0.27]) { const coil = G3.spule(THREE, { L: 0.036, r: R + 0.022, ri: R + 0.003, draht: 0.0024, flansch: 0.004, eckig: false, buchsen: false }); coil.rotation.z = Math.PI / 2; coil.position.set(x, Y, 0); scene.add(coil); }
       // Detektorschirm mit Treffern
       const cvs = document.createElement('canvas'); cvs.width = 512; cvs.height = 512; const sg = cvs.getContext('2d'); const sTex = new THREE.CanvasTexture(cvs); sTex.colorSpace = THREE.SRGBColorSpace;
       const scr = new THREE.Mesh(new THREE.CircleGeometry(R - 0.002, 48), new THREE.MeshBasicMaterial({ map: sTex, toneMapped: false })); scr.rotation.y = -Math.PI / 2; scr.position.set(XD, Y, 0); scene.add(scr);
@@ -394,9 +395,12 @@ export default {
       const svg = box.querySelector('svg'), q = id => svg.querySelector('#' + id), cv = svg.querySelector('#bCv');
       const CXs = 260, PXC = 220 / (SCR_R * 100), Xc = cm => CXs + cm * PXC;           // Pixel je cm auf dem Schirm
       { let h = ''; for (let mm = -60; mm <= 60; mm += 2) { const x = Xc(mm / 10); const maj = mm % 10 === 0; h += `<rect x="${(x - 0.5).toFixed(1)}" y="494" width="1" height="${maj ? 12 : 6}" fill="#111"/>`; if (maj) h += `<text x="${x.toFixed(1)}" y="528" text-anchor="middle">${mm / 10}</text>`; } q('bRuler').innerHTML = h; }
-      { let h = ''; const a = 26, ox = 720, oy = 450; for (let i = -3; i <= 3; i++) for (let j = -2; j <= 2; j++) { const cx = ox + i * a * 1.5, cy = oy + j * a * Math.sqrt(3) + (i % 2 ? a * Math.sqrt(3) / 2 : 0); let d = ''; for (let k = 0; k <= 6; k++) { const an = k * Math.PI / 3; d += `${k ? 'L' : 'M'}${(cx + a * 0.5 * Math.cos(an) * 1.15).toFixed(1)} ${(cy + a * 0.5 * Math.sin(an) * 1.15).toFixed(1)}`; } h += `<path d="${d}"/>`; }
-        h += `<line x1="600" y1="400" x2="900" y2="400" stroke="#7fd6a0" stroke-width="2"/><line x1="600" y1="${400 + a * Math.sqrt(3) * 0.5 * 1.15 * 1.5}" x2="900" y2="${400 + a * Math.sqrt(3) * 0.5 * 1.15 * 1.5}" stroke="#7fd6a0" stroke-width="2"/><text x="905" y="412" fill="#7fd6a0" font-size="12">d₁ = 213 pm</text>`;
-        h += `<line x1="640" y1="520" x2="820" y2="370" stroke="#ab93ff" stroke-width="2"/><line x1="670" y1="534" x2="850" y2="384" stroke="#ab93ff" stroke-width="2"/><text x="855" y="380" fill="#ab93ff" font-size="12">d₂ = 123 pm</text>`; q('bHex').innerHTML = h; }
+      { // Graphitebene maßstäblich: Bindungslänge 142 pm = 24 px, damit d₁ = 213 pm = 36 px und d₂ = 123 pm = 20,8 px
+        const b = 24, w = b * Math.sqrt(3), ox = 566, oy = 366; let g = '', at = '';
+        for (let j = 0; j < 6; j++) for (let i = -1; i < 7; i++) { const cx = ox + i * w + (j % 2 ? w / 2 : 0), cy = oy + j * 1.5 * b; let p = ''; for (let k = 0; k < 6; k++) { const an = Math.PI / 6 + k * Math.PI / 3, x = (cx + b * Math.cos(an)).toFixed(1), y = (cy + b * Math.sin(an)).toFixed(1); p += `${k ? 'L' : 'M'}${x} ${y}`; at += `<circle cx="${x}" cy="${y}" r="2.6"/>`; } g += `<path d="${p}Z"/>`; }
+        const y1 = oy + 1.5 * b + 0.75 * b, x2 = ox + w * 3; let h = `<clipPath id="bHexC"><rect x="552" y="358" width="236" height="184"/></clipPath><g clip-path="url(#bHexC)"><g stroke="#56707e" stroke-width="1.4">${g}</g><g fill="#a9c4d2" stroke="none">${at}</g></g>`;
+        for (const k of [0, 1]) h += `<path d="M552 ${y1 + k * 1.5 * b} H796" stroke="#7fd6a0" stroke-width="2"/><path d="M${x2 + k * w / 2} 358 V542" stroke="#ab93ff" stroke-width="2"/>`;
+        h += `<text x="804" y="${y1 + 0.75 * b + 4}" fill="#7fd6a0" font-size="13">d₁ = 213 pm</text><text x="804" y="372" fill="#c7b6ff" font-size="13">d₂ = 123 pm</text><text x="804" y="390" fill="#8e979d" font-size="11">(senkrechte Reihen)</text>`; q('bHex').innerHTML = h; }
       let drag = null;
       for (const id of ['bM1', 'bM2']) q(id).addEventListener('pointerdown', e => { drag = id; svg.setPointerCapture(e.pointerId); e.preventDefault(); });
       svg.addEventListener('pointermove', e => { if (!drag) return; const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const c = p.matrixTransform(svg.getScreenCTM().inverse()); SB[drag === 'bM1' ? 'm1' : 'm2'] = Math.round(Math.max(-6.4, Math.min(6.4, (c.x - CXs) / PXC)) * 50) / 50; });
@@ -408,7 +412,7 @@ export default {
         if (k !== key) { key = k; drawScreen(cv, SB.U, model); }
         q('bM1').setAttribute('transform', `translate(${Xc(SB.m1).toFixed(1)} 0)`); q('bM2').setAttribute('transform', `translate(${Xc(SB.m2).toFixed(1)} 0)`);
         q('bD').textContent = `D = ${fmt(Math.abs(SB.m2 - SB.m1), 2)} cm`;
-        q('bUT').textContent = `U = ${fmt(SB.U / 1000, 1)} kV   λ = ${fmt(lamOf(SB.U) * 1e12, 1)} pm`;
+        q('bUT').textContent = `U = ${fmt(SB.U / 1000, 1)} kV · λ = ${fmt(lamOf(SB.U) * 1e12, 1)} pm`;
         q('bCones').setAttribute('opacity', model ? 1 : 0); q('bLat').setAttribute('opacity', model ? 1 : 0); q('bInfo').textContent = model ? '' : 'Raum abdunkeln. Die Ringe werden mit wachsender Spannung kleiner.';
         if (model) { let h = ''; DG.slice(0, 2).forEach(d => { const r = ringR(SB.U, d), y = Math.min(78, r / SCR_R * 78); h += `<path d="M651 150 L915 ${150 - y} M651 150 L915 ${150 + y}"/>`; }); q('bCones').innerHTML = h; }
       }
@@ -417,6 +421,7 @@ export default {
     }
     async function view3dB(box, MM) {
       const { createLab, mats, cable, powerSupply, glassMaterial } = await import('../js/lib/lab3d.js');
+      const G3 = await import('../js/lib/geraete.js');
       const lab = await createLab(box, { cam: [0.42, 0.24, 0.3], target: [0.04, 0.15, 0], table: [1.6, 1.2], bloom: [0.7, 0.4, 0.85], room: 0.15, minDist: 0.12, maxDist: 2, fov: 38 });
       const { THREE, scene } = lab; const M = mats(THREE);
       box.insertAdjacentHTML('beforeend', '<div class="hint">Drehen: ziehen · Zoom: Mausrad · Raum abgedunkelt</div>');

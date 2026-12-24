@@ -28,7 +28,7 @@ const svgMarkup = () => `
   <marker id="zArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10z" fill="context-stroke"/></marker>
 </defs>
 <rect width="1000" height="620" fill="url(#zBg)"/>
-<text x="30" y="584" fill="#8e979d" font-size="12">Blick von oben · oberer Magnetpol nicht gezeichnet</text>
+<text x="640" y="604" fill="#8e979d" font-size="12">Blick von oben · oberer Magnetpol nicht gezeichnet</text>
 <circle cx="310" cy="320" r="290" fill="url(#zPole)" stroke="#4a5258" stroke-width="2"/>
 <g id="zB" opacity="0" fill="#86dcff" stroke="#86dcff"></g>
 <path d="M316 60 A260 260 0 0 1 316 580 Z" fill="url(#zCu)" stroke="#d89a62" stroke-width="3"/>

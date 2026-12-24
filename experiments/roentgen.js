@@ -54,7 +54,7 @@ const svgMarkup = () => `
 </g>
 <path id="xArc1" fill="none" stroke="#f2ac74" stroke-width="1.4"/><text id="xArcT1" fill="#f2ac74" font-size="12" font-family="IBM Plex Mono, monospace"></text>
 <path id="xArc2" fill="none" stroke="#86dcff" stroke-width="1.4"/><text id="xArcT2" fill="#86dcff" font-size="12" font-family="IBM Plex Mono, monospace"></text>
-<text id="xCryT" x="380" y="480" fill="#c9c3ba" font-size="12" text-anchor="middle"></text>
+<text id="xCryT" x="372" y="346" fill="#c9c3ba" font-size="12" text-anchor="middle"></text>
 
 <!-- rechts: Anzeigen und Spektrum (Realansicht) -->
 <g id="xReal">
@@ -238,7 +238,7 @@ export default {
         const model = MM.model, th = S.theta, thr = th * Math.PI / 180, t = (now - t0) / 1000;
         q('xCry').setAttribute('transform', `rotate(${-th} 380 300)`); q('xArm').setAttribute('transform', `rotate(${-2 * th} 380 300)`);
         const r1 = 60, r2 = 110;
-        q('xArc1').setAttribute('d', `M${380 + r1} 300 A${r1} ${r1} 0 0 0 ${(380 + r1 * Math.cos(thr)).toFixed(1)} ${(300 - r1 * Math.sin(thr)).toFixed(1)}`); q('xArcT1').setAttribute('x', 380 + r1 + 6); q('xArcT1').setAttribute('y', 296); q('xArcT1').textContent = `θ = ${fmt(th, 1)}°`;
+        q('xArc1').setAttribute('d', `M${380 + r1} 300 A${r1} ${r1} 0 0 0 ${(380 + r1 * Math.cos(thr)).toFixed(1)} ${(300 - r1 * Math.sin(thr)).toFixed(1)}`); q('xArcT1').setAttribute('x', 380 + r1 - 18); q('xArcT1').setAttribute('y', 322); q('xArcT1').textContent = `θ = ${fmt(th, 1)}°`;
         q('xArc2').setAttribute('d', `M${380 + r2} 300 A${r2} ${r2} 0 0 0 ${(380 + r2 * Math.cos(2 * thr)).toFixed(1)} ${(300 - r2 * Math.sin(2 * thr)).toFixed(1)}`); q('xArcT2').setAttribute('x', 380 + r2 * Math.cos(2 * thr) + 8); q('xArcT2').setAttribute('y', 300 - r2 * Math.sin(2 * thr) - 6); q('xArcT2').textContent = '2θ';
         q('xCath').setAttribute('opacity', S.on ? 1 : 0.3); q('xAnT').textContent = A().name; q('xFilt').setAttribute('opacity', S.filt === 'none' ? 0 : 1); q('xFiltT').textContent = S.filt === 'none' ? '' : (S.filt === 'zr' ? 'Zr' : 'Ni'); q('xCryT').textContent = `Kristall ${CRYST[S.cr].name}, d = ${fmt(d(), 1)} pm`;
         const R = S.R;
@@ -258,7 +258,7 @@ export default {
         q('xInfo2').textContent = `Marker: θ = ${fmt(S.mark, 2)}°, n = ${S.n} → λ = ${fmt(lamM(), 1)} pm, E = ${fmt(HC / lamM(), 2)} keV   ·   λ_min = h·c/(eU) = ${fmt(HC / S.U, 1)} pm`;
         if (model) {
           // Netzebenen mit zwei Strahlen und Gangunterschied (für den Marker-Winkel)
-          const ox = 790, oy = 200, dd = 34, th2 = S.mark * Math.PI / 180, L = 120; let h = '';
+          const ox = 790, oy = 142, dd = 34, th2 = S.mark * Math.PI / 180, L = 120; let h = '';
           for (let k = 0; k < 3; k++) { for (let i = -6; i <= 6; i++) h += `<circle cx="${ox + i * 22}" cy="${oy + k * dd}" r="3.4" fill="${(i + k) % 2 ? '#86dcff' : '#c7c1b7'}"/>`; h += `<line x1="${ox - 140}" y1="${oy + k * dd}" x2="${ox + 140}" y2="${oy + k * dd}" stroke="#3a4248" stroke-dasharray="3 4"/>`; }
           const vis = Math.max(th2, 0.25), cx2 = Math.cos(vis), sy2 = Math.sin(vis);
           for (const [k, col] of [[0, '#f2ac74'], [1, '#ffd27a']]) { const px = ox + (k ? dd * cx2 / sy2 * 0 : 0), py = oy + k * dd; h += `<line x1="${px - L * cx2}" y1="${py - L * sy2}" x2="${px}" y2="${py}" stroke="${col}" stroke-width="2"/><line x1="${px}" y1="${py}" x2="${px + L * cx2}" y2="${py - L * sy2}" stroke="${col}" stroke-width="2" marker-end="url(#xA)"/>`; }
@@ -269,10 +269,10 @@ export default {
           q('xBraggT').textContent = `2·d·sin θ = ${fmt(2 * d() * Math.sin(th2), 1)} pm = ${S.n}·λ → λ = ${fmt(lamM(), 1)} pm`;
           // Schalen und Übergänge
           const a = A(), sx = 700, sy = 400; let s = '';
-          for (const [r, nm] of [[18, 'K'], [36, 'L'], [56, 'M']]) s += `<circle cx="${sx}" cy="${sy}" r="${r}" fill="none" stroke="#4a545c"/><text x="${sx + r - 6}" y="${sy - 4}" fill="#8e979d" font-size="10">${nm}</text>`;
+          for (const [r, nm] of [[18, 'K'], [36, 'L'], [56, 'M']]) s += `<circle cx="${sx}" cy="${sy}" r="${r}" fill="none" stroke="#4a545c"/><text x="${sx}" y="${sy + r - 3}" fill="#8e979d" font-size="10" text-anchor="middle">${nm}</text>`;
           s += `<circle cx="${sx}" cy="${sy}" r="6" fill="#c4231b"/>`;
           const on = S.on && S.U > a.edge, ph = (t % 2.4) / 2.4;
-          if (on) { s += `<line x1="${sx + 36}" y1="${sy}" x2="${sx + 21}" y2="${sy}" stroke="#86dcff" stroke-width="2" marker-end="url(#xA)"/><text x="${sx + 40}" y="${sy + 16}" fill="#86dcff" font-size="11">Kα</text><line x1="${sx}" y1="${sy - 56}" x2="${sx}" y2="${sy - 21}" stroke="#c7b6ff" stroke-width="2" marker-end="url(#xA)"/><text x="${sx + 6}" y="${sy - 42}" fill="#c7b6ff" font-size="11">Kβ</text>`; const ex = sx - 80 + ph * 70; s += `<circle cx="${ex.toFixed(1)}" cy="${sy - 18}" r="3.5" fill="#7fd6a0"/><text x="${sx - 86}" y="${sy - 26}" fill="#7fd6a0" font-size="10">e⁻ stößt K-Elektron heraus</text>`; }
+          if (on) { s += `<line x1="${sx + 36}" y1="${sy}" x2="${sx + 21}" y2="${sy}" stroke="#86dcff" stroke-width="2" marker-end="url(#xA)"/><text x="${sx + 40}" y="${sy + 16}" fill="#86dcff" font-size="11">Kα</text><line x1="${sx}" y1="${sy - 56}" x2="${sx}" y2="${sy - 21}" stroke="#c7b6ff" stroke-width="2" marker-end="url(#xA)"/><text x="${sx + 6}" y="${sy - 42}" fill="#c7b6ff" font-size="11">Kβ</text>`; const ex = sx - 80 + ph * 70; s += `<circle cx="${ex.toFixed(1)}" cy="${sy - 18}" r="3.5" fill="#7fd6a0"/><text x="${sx - 70}" y="${sy + 78}" fill="#7fd6a0" font-size="11">e⁻ stößt K-Elektron heraus</text>`; }
           s += `<text x="${sx + 78}" y="${sy - 40}" fill="${on ? '#c7c1b7' : '#ffb347'}" font-size="11">${on ? `e·U = ${fmt(S.U, 1)} keV > ${fmt(a.edge, 2)} keV` : `e·U = ${fmt(S.U, 1)} keV < K-Kante ${fmt(a.edge, 2)} keV`}</text><text x="${sx + 78}" y="${sy - 24}" fill="#8e979d" font-size="11">${on ? 'Linien Kα und Kβ entstehen' : 'keine K-Linien'}</text>`;
           // Bremsstrahlung: Elektron biegt am Kern ab, Photon fliegt weg
           const bx = 860, by = 470, k = (t * 0.7) % 1;
@@ -280,7 +280,7 @@ export default {
           const px = (1 - k) ** 2 * (bx - 90) + 2 * (1 - k) * k * (bx - 10) + k * k * (bx + 70), py = (1 - k) ** 2 * (by - 30) + 2 * (1 - k) * k * (by - 18) + k * k * (by + 22);
           s += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3.5" fill="#7fd6a0"/>`;
           if (k > 0.5) { const q2 = (k - 0.5) * 2; let w = ''; for (let i = 0; i <= 30; i++) { const xx = bx + q2 * 40 + i, yy = by - 26 - q2 * 40 - i * 0.8 + Math.sin(i / 2.2 - t * 12) * 4; w += `${i ? 'L' : 'M'}${xx.toFixed(1)} ${yy.toFixed(1)}`; } s += `<path d="${w}" stroke="#c7b6ff" stroke-width="1.6" fill="none"/>`; }
-          s += `<text x="${bx - 130}" y="${by + 26}" fill="#8e979d" font-size="11">Bremsstrahlung</text>`;
+          s += `<text x="${bx - 22}" y="${by + 26}" fill="#8e979d" font-size="11">Bremsstrahlung</text>`;
           q('xShell').innerHTML = s;
         }
       }
@@ -290,24 +290,34 @@ export default {
 
     // ======================= Ansicht 3D =======================
     async function view3d(box, MM) {
-      const { createLab, mats, makeDisplay, glassMaterial, label } = await import('../js/lib/lab3d.js');
-      const lab = await createLab(box, { cam: [0.12, 0.45, 0.72], target: [0.02, 0.15, 0], table: [1.8, 1.2], bloom: [0.85, 0.45, 0.82], room: 0.45, minDist: 0.15, maxDist: 2.4, fov: 36 });
+      const { createLab, mats, makeDisplay, glassMaterial, label, glowSprite } = await import('../js/lib/lab3d.js');
+      const G3 = await import('../js/lib/geraete.js');
+      const lab = await createLab(box, { cam: [0.16, 0.33, 0.95], target: [0.08, 0.16, 0], table: [1.8, 1.2], bloom: [0.85, 0.45, 0.82], room: 0.45, minDist: 0.15, maxDist: 2.4, fov: 36 });
       const { THREE, scene } = lab; const M = mats(THREE);
       box.insertAdjacentHTML('beforeend', '<div class="hint">Drehen: ziehen · Zoom: Mausrad · Röntgenstrahlen sind unsichtbar (Modellansicht zeigt sie)</div>');
       const housing = new THREE.MeshStandardMaterial({ color: 0xa3a6a3, roughness: 0.55, metalness: 0.2 });
       const bx = (w, h, d2, x, y, z, m = housing) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d2), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; scene.add(o); return o; };
       bx(0.62, 0.02, 0.36, 0, 0.01, 0); bx(0.62, 0.02, 0.36, 0, 0.33, 0); bx(0.02, 0.32, 0.36, -0.3, 0.17, 0); bx(0.02, 0.32, 0.36, 0.3, 0.17, 0); bx(0.62, 0.32, 0.02, 0, 0.17, -0.17);
-      bx(0.2, 0.32, 0.02, 0.4, 0.17, 0.0, M.housing);
+      
       const win = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.3), glassMaterial(THREE, [0.6, 0.85, 0.7])); win.position.set(0, 0.17, 0.18); win.renderOrder = 6; scene.add(win);
       const panel = bx(0.16, 0.3, 0.2, 0.4, 0.15, 0.08, M.housing); void panel;
       const disp = makeDisplay(THREE, 256, 96); const dm = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.045), new THREE.MeshBasicMaterial({ map: disp.tex, toneMapped: false })); dm.position.set(0.4, 0.25, 0.181); scene.add(dm);
       const dispU = makeDisplay(THREE, 256, 96); const du = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.045), new THREE.MeshBasicMaterial({ map: dispU.tex, toneMapped: false })); du.position.set(0.4, 0.19, 0.181); scene.add(du);
+      { const t = G3.schrift(THREE, 'Schul-Röntgengerät', { w: 0.13, h: 0.014 }); t.position.set(0.4, 0.284, 0.1815); scene.add(t);
+        for (const [y, s] of [[0.25, 'Zählrate'], [0.19, 'Hochspannung']]) { const l = G3.schrift(THREE, s, { w: 0.05, h: 0.008 }); l.position.set(0.366, y - 0.028, 0.1815); scene.add(l); }
+        for (const x of [0.365, 0.4, 0.435]) { const k = new THREE.Mesh(new THREE.CylinderGeometry(0.0105, 0.012, 0.014, 40), M.knob); k.rotation.x = Math.PI / 2; k.position.set(x, 0.115, 0.187); scene.add(k); }
+        const w = G3.schrift(THREE, 'Röntgenstrahlung', { w: 0.12, h: 0.016, farbe: '#111', bg: '#f0c419' }); w.position.set(0.4, 0.06, 0.1815); scene.add(w);
+        for (const [w1, h1, x, y] of [[0.6, 0.018, 0, 0.312], [0.6, 0.018, 0, 0.028], [0.018, 0.3, -0.291, 0.17], [0.018, 0.3, 0.291, 0.17]]) bx(w1, h1, 0.012, x, y, 0.18, M.housing);
+        const g = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.12, 24), M.steel); g.position.set(0.25, 0.17, 0.2); scene.add(g); for (const y of [0.12, 0.22]) { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.018, 16), M.steel); a.rotation.x = Math.PI / 2; a.position.set(0.25, y, 0.191); scene.add(a); }
+        const wand = new THREE.MeshStandardMaterial({ color: 0x565d61, roughness: 0.7, metalness: 0.2 }); bx(0.006, 0.3, 0.33, -0.1, 0.17, 0, wand); // Trennwand Röhre / Messraum
+        const L = new THREE.PointLight(0xfff0dc, 0.12, 0.7, 2); L.position.set(0.02, 0.3, 0.06); scene.add(L); }
+      const warn = new THREE.Mesh(new THREE.SphereGeometry(0.008, 24, 16), new THREE.MeshBasicMaterial({ color: 0x3a1410, toneMapped: false })); warn.position.set(-0.27, 0.348, 0.12); scene.add(warn);
       // Röhre links
       const Y = 0.16, TX = -0.19;
       const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.16, 32), glassMaterial(THREE)); tube.position.set(TX, Y, 0); scene.add(tube);
       const cath = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.02, 12), new THREE.MeshBasicMaterial({ color: 0xff8a3d, toneMapped: false })); cath.position.set(TX, Y + 0.05, 0); scene.add(cath);
       const anode = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.05, 20), M.copper); anode.position.set(TX, Y - 0.04, 0); scene.add(anode);
-      const glowT = new THREE.Mesh(new THREE.SphereGeometry(0.03, 20, 16), new THREE.MeshBasicMaterial({ color: 0x6fd6b0, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); glowT.position.set(TX, Y, 0); scene.add(glowT);
+      const glowT = glowSprite(THREE, 0x6fd6b0, 0.075); glowT.position.set(TX, Y, 0); scene.add(glowT);
       const coll = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.06, 16), M.steel); coll.rotation.z = Math.PI / 2; coll.position.set(TX + 0.07, Y, 0); scene.add(coll);
       // Goniometer
       const GX = 0.05;
@@ -327,7 +337,7 @@ export default {
       const off = lab.onFrame((dt) => {
         const model = MM.model, th = S.theta * Math.PI / 180;
         cry.rotation.y = th; arm.rotation.y = 2 * th;
-        cath.visible = S.on; glowT.material.opacity = S.on ? 0.06 + 0.1 * S.I : 0;
+        cath.visible = S.on; warn.material.color.set(S.on ? 0xff4a2a : 0x3a1410); glowT.material.opacity = S.on ? 0.06 + 0.1 * S.I : 0;
         beamIn.visible = beamOut.visible = lB.visible = model && S.on; beamOut.material.opacity = Math.min(0.9, 0.1 + S.R / 500);
         acc += dt; if (acc > 0.15) { acc = 0; disp.draw(String(Math.round(S.R)), '/s'); dispU.draw(S.on ? S.U.toFixed(1) : '0.0', 'kV'); }
       });

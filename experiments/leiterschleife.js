@@ -23,10 +23,10 @@ const svgMarkup = () => `
 </defs>
 <rect width="1000" height="620" fill="url(#lBg)"/>
 <!-- hinterer Pol (S) -->
-<rect x="265" y="112" width="130" height="156" rx="6" fill="url(#lG)" filter="url(#lSh)"/>
-<text x="330" y="262" fill="#dff5e2" font-size="13" text-anchor="middle">S (hinten)</text>
-<rect x="265" y="112" width="130" height="156" rx="6" fill="none" stroke="#e05a4f" stroke-width="1.5" stroke-dasharray="6 5"/>
-<text x="330" y="104" fill="#e8a49c" font-size="12" text-anchor="middle">N (vorn, nicht gezeichnet)</text>
+<rect x="335" y="112" width="130" height="156" rx="6" fill="url(#lG)" filter="url(#lSh)"/>
+<text x="400" y="262" fill="#dff5e2" font-size="13" text-anchor="middle">S (hinten)</text>
+<rect x="335" y="112" width="130" height="156" rx="6" fill="none" stroke="#e05a4f" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="400" y="286" fill="#e8a49c" font-size="12" text-anchor="middle">N (vorn, nicht gezeichnet)</text>
 <g id="lBx" opacity="0" stroke="#86dcff" stroke-width="1.4"></g>
 <rect id="lFlux" fill="#86dcff" opacity="0"/>
 <!-- Schiene -->
@@ -40,15 +40,15 @@ const svgMarkup = () => `
   <rect id="lMast" y="0" width="6" fill="#9aa0a6"/>
   <rect id="lLoop" fill="none" stroke="#c97a3c" stroke-linejoin="round"/>
 </g>
-<path id="lLead" fill="none" stroke="#c4231b" stroke-width="2"/><path id="lLead2" fill="none" stroke="#151515" stroke-width="2"/>
+<path id="lLead" fill="none" stroke="#c4231b" stroke-width="2"/><path id="lLead2" fill="none" stroke="#59626a" stroke-width="2"/>
 <g id="lMod" opacity="0">
   <line id="lV" stroke="#f2ac74" stroke-width="2.6" marker-end="url(#lArr)"/><text id="lVt" fill="#f2ac74" font-size="13" font-weight="600">v</text>
   <line id="lF1" stroke="#ff7a8a" stroke-width="2.4" marker-end="url(#lArr)"/><line id="lF2" stroke="#ff7a8a" stroke-width="2.4" marker-end="url(#lArr)"/>
   <line id="lFb" stroke="#ffd27a" stroke-width="3" marker-end="url(#lArr)"/><text id="lFbt" fill="#ffd27a" font-size="12"></text>
-  <text id="lPhi" x="420" y="36" fill="#cfefff" font-size="13" font-family="IBM Plex Mono, monospace"></text>
-  <text id="lUt" x="420" y="56" fill="#ece6dc" font-size="13" font-family="IBM Plex Mono, monospace"></text>
-  <text x="420" y="76" fill="#c7c1b7" font-size="12">⊗ B in die Zeichenebene · blau: Fläche im Feld</text>
-  <text x="420" y="94" fill="#c7c1b7" font-size="12">rot: Lorentzkraft auf die Elektronen in den Seiten im Feld</text>
+  <text id="lPhi" x="600" y="128" fill="#cfefff" font-size="13" font-family="IBM Plex Mono, monospace"></text>
+  <text id="lUt" x="600" y="148" fill="#ece6dc" font-size="13" font-family="IBM Plex Mono, monospace"></text>
+  <text x="600" y="168" fill="#c7c1b7" font-size="12">⊗ B in die Zeichenebene · blau: Fläche im Feld</text>
+  <text x="600" y="186" fill="#c7c1b7" font-size="12">rot: Lorentzkraft auf die Elektronen in den Seiten im Feld</text>
 </g>
 <!-- Messwerterfassung -->
 <rect x="780" y="30" width="190" height="62" rx="8" fill="#c9cbc8" filter="url(#lSh)"/>
@@ -219,9 +219,9 @@ export default {
     async function view2d(box, MM) {
       box.insertAdjacentHTML('beforeend', svgMarkup());
       const svg = box.querySelector('svg'), q = id => svg.querySelector('#' + id);
-      const SC = 1300, X0 = 330, YC = 190, X = x => X0 + x * SC;
+      const SC = 1300, X0 = 400, YC = 190, X = x => X0 + x * SC;
       { let h = ''; for (let i = 1; i < 10; i++) h += `<line x1="${44 + i * 91.2}" y1="396" x2="${44 + i * 91.2}" y2="566"/>`; for (let i = 1; i < 4; i++) h += `<line x1="44" y1="${396 + i * 42.5}" x2="956" y2="${396 + i * 42.5}"${i === 2 ? ' stroke="#2a5a46"' : ''}/>`; q('lGrid').innerHTML = h; }
-      { let h = ''; for (let x = 280; x <= 380; x += 25) for (let y = 128; y <= 256; y += 25) h += `<path d="M${x - 5} ${y - 5} L${x + 5} ${y + 5} M${x + 5} ${y - 5} L${x - 5} ${y + 5}"/>`; q('lBx').innerHTML = h; }
+      { let h = ''; for (let x = 350; x <= 450; x += 25) for (let y = 128; y <= 256; y += 25) h += `<path d="M${x - 5} ${y - 5} L${x + 5} ${y + 5} M${x + 5} ${y - 5} L${x - 5} ${y + 5}"/>`; q('lBx').innerHTML = h; }
       let raf = 0;
       function frame() {
         raf = requestAnimationFrame(frame);
@@ -270,7 +270,8 @@ export default {
     // ======================= Ansicht 3D =======================
     async function view3d(box, MM) {
       const { createLab, mats, label, arrow } = await import('../js/lib/lab3d.js');
-      const lab = await createLab(box, { cam: [0.02, 0.42, 0.8], target: [0.0, 0.11, -0.05], table: [1.8, 1.2], bloom: [0.5, 0.4, 0.9], room: 0.8, minDist: 0.15, maxDist: 2.2, fov: 38 });
+      const G3 = await import('../js/lib/geraete.js');
+      const lab = await createLab(box, { cam: [0.1, 0.34, 0.8], target: [0.04, 0.11, -0.04], table: [1.8, 1.2], bloom: [0.5, 0.4, 0.9], room: 0.8, minDist: 0.15, maxDist: 2.2, fov: 38 });
       const { THREE, scene } = lab; const M = mats(THREE);
       box.insertAdjacentHTML('beforeend', '<div class="hint">Drehen: ziehen · Zoom: Mausrad · vorderer Pol durchsichtig gezeichnet</div>');
       const add = (geo, mat, x, y, z, parent = scene) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = !mat.transparent; parent.add(m); return m; };
@@ -278,15 +279,15 @@ export default {
       // Schiene auf Füßen
       add(new THREE.BoxGeometry(0.86, 0.012, 0.03), new THREE.MeshStandardMaterial({ color: 0xa8aeb3, metalness: 0.8, roughness: 0.35 }), 0.08, YR, 0);
       for (const x of [-0.32, 0.48]) add(new THREE.BoxGeometry(0.02, YR, 0.06), M.black, x, YR / 2, 0);
-      add(new THREE.BoxGeometry(0.06, 0.05, 0.06), M.housing, 0.53, YR + 0.03, 0);
+      add(new THREE.BoxGeometry(0.05, 0.05, 0.06), new THREE.MeshStandardMaterial({ color: 0x46525c, roughness: 0.45, metalness: 0.3 }), 0.53, YR + 0.031, 0); { const r = add(new THREE.LatheGeometry([[0, -0.005], [0.013, -0.005], [0.013, -0.003], [0.010, -0.0012], [0.010, 0.0012], [0.013, 0.003], [0.013, 0.005], [0, 0.005]].map(([x, y]) => new THREE.Vector2(x, y)), 48), M.brass, 0.497, YR + 0.03, 0.0); r.rotation.x = Math.PI / 2; const t = G3.schrift(THREE, 'Motor', { w: 0.036, h: 0.01 }); t.position.set(0.53, YR + 0.031, 0.0305); scene.add(t); }
       // Magnet: Joch unter der Schiene, Pole beidseitig
       const iron = new THREE.MeshStandardMaterial({ color: 0x3a4045, metalness: 0.6, roughness: 0.45 });
       add(new THREE.BoxGeometry(0.12, 0.03, 0.2), iron, 0, 0.015, 0);
       add(new THREE.BoxGeometry(0.12, 0.2, 0.03), iron, 0, 0.11, -GAP - 0.04);
-      add(new THREE.BoxGeometry(D, POLE_H, 0.025), new THREE.MeshStandardMaterial({ color: 0x2f8a3c, roughness: 0.45 }), 0, YC, -GAP - 0.0125);
+      { const p = G3.pol(THREE, D, POLE_H, 0.025, false, { buchstabe: 0.05 }); p.position.set(0, YC, -GAP - 0.0125); scene.add(p); }
       add(new THREE.BoxGeometry(0.12, 0.2, 0.03), new THREE.MeshStandardMaterial({ color: 0x3a4045, transparent: true, opacity: 0.18, depthWrite: false }), 0, 0.11, GAP + 0.04);
-      add(new THREE.BoxGeometry(D, POLE_H, 0.025), new THREE.MeshStandardMaterial({ color: 0xc4231b, transparent: true, opacity: 0.22, depthWrite: false }), 0, YC, GAP + 0.0125);
-      const lN = label(THREE, 'N', { color: '#ffffff', size: 0.02 }); lN.position.set(0, YC + POLE_H / 2 + 0.02, GAP + 0.02); const lS = label(THREE, 'S', { color: '#ffffff', size: 0.02 }); lS.position.set(0, YC + POLE_H / 2 + 0.02, -GAP - 0.02); scene.add(lN, lS);
+      add(new THREE.BoxGeometry(D, POLE_H, 0.025), new THREE.MeshStandardMaterial({ color: 0xc4231b, transparent: true, opacity: 0.16, depthWrite: false, roughness: 0.2 }), 0, YC, GAP + 0.0125); { const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(D, POLE_H)), new THREE.LineBasicMaterial({ color: 0xff7a6a, transparent: true, opacity: 0.55 })); e.position.set(0, YC, GAP + 0.025); scene.add(e); const n = G3.schrift(THREE, 'N', { w: 0.022, h: 0.022, dick: 700, farbe: '#ff9a8c', gr: 0.95 }); n.position.set(-D / 2 + 0.015, YC + POLE_H / 2 - 0.015, GAP + 0.0256); scene.add(n); }
+      const lN = label(THREE, 'N', { color: '#ffffff', size: 0.02 }); lN.position.set(0, YC + POLE_H / 2 + 0.02, GAP + 0.02); const lS = label(THREE, 'S', { color: '#ffffff', size: 0.02 }); lS.position.set(0, YC + POLE_H / 2 + 0.02, -GAP - 0.02); 
       // Wagen mit Schleife
       const cart = new THREE.Group(); scene.add(cart);
       const body = add(new THREE.BoxGeometry(1, 0.02, 0.04), M.housing, 0, YR + 0.016, 0, cart);
@@ -298,17 +299,18 @@ export default {
         loopG.clear(); const r = S.N === 1 ? 0.0015 : S.N === 10 ? 0.0028 : 0.0045, a = S.a, l = S.l;
         const pts = [[-a / 2, -l / 2], [a / 2, -l / 2], [a / 2, l / 2], [-a / 2, l / 2], [-a / 2, -l / 2]].map(([x, y]) => new THREE.Vector3(x, y, 0));
         const path = new THREE.CurvePath(); for (let i = 0; i < 4; i++) path.add(new THREE.LineCurve3(pts[i], pts[i + 1]));
-        const m = new THREE.Mesh(new THREE.TubeGeometry(path, 64, r, 8, true), M.copper); m.castShadow = true; loopG.add(m);
+        const lagen = S.N === 1 ? [[0, 0]] : S.N === 10 ? [-1, 0, 1].flatMap(i => [-0.5, 0.5].map(j => [i, j])) : [-2, -1, 0, 1, 2].flatMap(i => [-1, 0, 1].map(j => [i, j])), q = S.N === 1 ? 0.0015 : 0.0011, sh = 0.004;
+        for (const [i, j] of lagen) { const f = j * q * 1.9, w = a / 2 + f, h = l / 2 + f, P = []; for (const [cx, cy, a0] of [[1, -1, -Math.PI / 2], [1, 1, 0], [-1, 1, Math.PI / 2], [-1, -1, Math.PI]]) for (let k = 0; k <= 6; k++) { const t = a0 + k / 6 * Math.PI / 2; P.push(new THREE.Vector3(cx * (w - sh) + Math.cos(t) * sh, cy * (h - sh) + Math.sin(t) * sh, i * q * 1.9)); } const C = new THREE.CatmullRomCurve3(P, true, 'catmullrom', 0.02); loopG.add(new THREE.Mesh(new THREE.TubeGeometry(C, 160, q, 8, true), M.copper)); }
         body.scale.x = a + 0.03; mast.scale.y = YC - l / 2 - YR - 0.02; mast.position.y = YR + 0.026 + mast.scale.y / 2;
         wheels.forEach((w, i) => w.position.set((i < 2 ? -1 : 1) * (a / 2 + 0.005), YR + 0.0, (i % 2 ? 1 : -1) * 0.022));
       }
       // Messwerterfassung mit Bildschirm
       const ifc = new THREE.Group(); ifc.position.set(0.3, 0, -0.32); ifc.rotation.y = -0.3; scene.add(ifc);
-      add(new THREE.BoxGeometry(0.22, 0.13, 0.12), M.housingLight, 0, 0.065, 0, ifc);
+      
       const sc = document.createElement('canvas'); sc.width = 320; sc.height = 200; const sg = sc.getContext('2d'); const tex = new THREE.CanvasTexture(sc); tex.colorSpace = THREE.SRGBColorSpace;
-      add(new THREE.PlaneGeometry(0.16, 0.1), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }), 0, 0.07, 0.0605, ifc);
+      const osz = G3.oszilloskop(THREE, tex, { w: 0.25, h: 0.14, d: 0.16, sw: 0.15, sh: 0.098, titel: 'Messwerterfassung' }); ifc.add(osz); ifc.updateMatrixWorld(true); const bnc = osz.bnc.map(b => b.getWorldPosition(new THREE.Vector3()));
       const leadMat = [new THREE.LineBasicMaterial({ color: 0xc4231b }), new THREE.LineBasicMaterial({ color: 0x222222 })];
-      const leads = leadMat.map(m => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(40 * 3), 3)); const l = new THREE.Line(g, m); l.frustumCulled = false; scene.add(l); return l; });
+      const leads = [0xc4231b, 0x1b1c1e].map(c => { const l = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: c, roughness: 0.45 })); scene.add(l); return l; }); let leadX = NaN;
       const string = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xdddddd })); scene.add(string);
       // Modell
       const modelG = new THREE.Group(); scene.add(modelG);
@@ -320,8 +322,8 @@ export default {
       const off = lab.onFrame(dt => {
         const key = `${S.N}|${S.a}|${S.l}`; if (key !== cfg) { cfg = key; buildLoop(); }
         const xc = S.x - S.a / 2; cart.position.x = xc; loopG.position.set(0, YC, 0);
-        const lt = new THREE.Vector3(S.x - S.a, YC + S.l / 2, 0), dst = [new THREE.Vector3(0.28, 0.08, -0.26), new THREE.Vector3(0.29, 0.08, -0.26)];
-        leads.forEach((ld, k) => { const c = new THREE.CatmullRomCurve3([lt.clone().add(new THREE.Vector3(k * 0.004, 0, 0)), lt.clone().add(new THREE.Vector3(-0.02, 0.08, 0)), new THREE.Vector3((lt.x + 0.28) / 2, 0.27, -0.14), dst[k]]); const arr = ld.geometry.attributes.position.array; c.getPoints(39).forEach((p, i) => { arr[i * 3] = p.x; arr[i * 3 + 1] = p.y; arr[i * 3 + 2] = p.z; }); ld.geometry.attributes.position.needsUpdate = true; });
+        if (Math.abs(S.x - leadX) > 0.0005 || leads[0].userData.k !== key) { leadX = S.x; leads[0].userData.k = key; const lt = new THREE.Vector3(S.x - S.a, YC + S.l / 2, 0);
+          leads.forEach((ld, k) => { const z = bnc[k], c = new THREE.CatmullRomCurve3([lt.clone().add(new THREE.Vector3(k * 0.004, 0, 0)), lt.clone().add(new THREE.Vector3(-0.012, 0.03, -0.02)), new THREE.Vector3((lt.x + z.x) / 2 - 0.05, 0.285 - k * 0.012, -0.12), z.clone().add(new THREE.Vector3(-0.03, 0.05, 0.08)), z.clone().add(new THREE.Vector3(-0.006, 0, 0.03)), z]); ld.geometry.dispose(); ld.geometry = new THREE.TubeGeometry(c, 70, 0.0014, 8); }); }
         string.geometry.setFromPoints([new THREE.Vector3(S.x + 0.015, YR + 0.02, 0), new THREE.Vector3(0.5, YR + 0.03, 0)]); string.visible = S.mode === 'motor';
         acc += dt;
         if (acc > 0.06) {

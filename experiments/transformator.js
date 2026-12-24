@@ -48,7 +48,7 @@ const svgMarkup = () => `
   <rect x="330" y="450" width="340" height="60" fill="url(#tLam)"/>
   <rect id="tYoke" x="330" y="140" width="340" height="60" fill="url(#tLam)"/>
 </g>
-<text id="tYokeT" x="500" y="176" fill="#ece6dc" font-size="12" text-anchor="middle">Joch</text>
+<text id="tYokeT" x="500" y="132" fill="#ece6dc" font-size="12" text-anchor="middle">Joch</text>
 <!-- Fluss (Modell) -->
 <g id="tFluxG" opacity="0">
   <path id="tFlux" d="M360 170 H640 V480 H360 Z" fill="none" stroke="#86dcff" stroke-width="4" stroke-dasharray="10 16"/>
@@ -65,10 +65,10 @@ const svgMarkup = () => `
 <path d="M120 290 V230 H180 M120 370 V430 H180" stroke="#c4231b" stroke-width="2.4" fill="none"/>
 <text x="120" y="398" fill="#8e979d" font-size="11" text-anchor="middle">~ 50 Hz</text>
 <g font-family="IBM Plex Mono, monospace">
-  <rect x="150" y="96" width="150" height="56" rx="6" fill="#160807" stroke="#3a1a14"/><text x="160" y="112" fill="#8e979d" font-size="10" font-family="IBM Plex Sans, sans-serif">U₁ (Effektivwert)</text><text id="tU1" x="290" y="142" fill="#ff5a3c" font-size="22" text-anchor="end">0,0 V</text>
-  <rect x="150" y="470" width="150" height="56" rx="6" fill="#160807" stroke="#3a1a14"/><text x="160" y="486" fill="#8e979d" font-size="10" font-family="IBM Plex Sans, sans-serif">I₁</text><text id="tI1" x="290" y="516" fill="#ff5a3c" font-size="22" text-anchor="end">0 mA</text>
-  <rect x="700" y="96" width="150" height="56" rx="6" fill="#160807" stroke="#3a1a14"/><text x="710" y="112" fill="#8e979d" font-size="10" font-family="IBM Plex Sans, sans-serif">U₂</text><text id="tU2" x="840" y="142" fill="#ff5a3c" font-size="22" text-anchor="end">0,0 V</text>
-  <rect x="700" y="470" width="150" height="56" rx="6" fill="#160807" stroke="#3a1a14"/><text x="710" y="486" fill="#8e979d" font-size="10" font-family="IBM Plex Sans, sans-serif">I₂</text><text id="tI2" x="840" y="516" fill="#ff5a3c" font-size="22" text-anchor="end">0 mA</text>
+  <rect x="150" y="96" width="150" height="56" rx="6" fill="#160807" stroke="#3a1a14"/><text x="160" y="112" fill="#8e979d" font-size="14" font-family="IBM Plex Sans, sans-serif">U₁ (Effektivwert)</text><text id="tU1" x="290" y="142" fill="#ff5a3c" font-size="22" text-anchor="end">0,0 V</text>
+  <rect x="150" y="470" width="150" height="56" rx="6" fill="#160807" stroke="#3a1a14"/><text x="160" y="486" fill="#8e979d" font-size="14" font-family="IBM Plex Sans, sans-serif">I₁</text><text id="tI1" x="290" y="516" fill="#ff5a3c" font-size="22" text-anchor="end">0 mA</text>
+  <rect x="700" y="96" width="150" height="56" rx="6" fill="#160807" stroke="#3a1a14"/><text x="710" y="112" fill="#8e979d" font-size="14" font-family="IBM Plex Sans, sans-serif">U₂</text><text id="tU2" x="840" y="142" fill="#ff5a3c" font-size="22" text-anchor="end">0,0 V</text>
+  <rect x="700" y="470" width="150" height="56" rx="6" fill="#160807" stroke="#3a1a14"/><text x="710" y="486" fill="#8e979d" font-size="14" font-family="IBM Plex Sans, sans-serif">I₂</text><text id="tI2" x="840" y="516" fill="#ff5a3c" font-size="22" text-anchor="end">0 mA</text>
 </g>
 <!-- Sekundärkreis und Verbraucher -->
 <path d="M688 280 H820 V230 M688 380 H820 V430" stroke="#1f4fb8" stroke-width="2.4" fill="none"/>
@@ -235,39 +235,41 @@ export default {
     // ======================= Ansicht 3D =======================
     async function view3d(box, MM) {
       const { createLab, mats, cable, powerSupply, makeDisplay, label, glowPool } = await import('../js/lib/lab3d.js');
-      const lab = await createLab(box, { cam: [0.05, 0.36, 0.7], target: [0.03, 0.1, 0], table: [1.8, 1.2], bloom: [0.8, 0.45, 0.85], room: 0.5, minDist: 0.15, maxDist: 2.4, fov: 36 });
+      const G3 = await import('../js/lib/geraete.js');
+      const lab = await createLab(box, { cam: [0.06, 0.34, 0.74], target: [0.0, 0.085, 0], table: [1.8, 1.2], bloom: [0.8, 0.45, 0.85], room: 0.5, minDist: 0.15, maxDist: 2.4, fov: 36 });
       const { THREE, scene } = lab; const M = mats(THREE);
       box.insertAdjacentHTML('beforeend', '<div class="hint">Drehen: ziehen · Zoom: Mausrad</div>');
-      const lamTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#5c6268'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#464c52'; for (let i = 0; i < 64; i += 4) g.fillRect(0, i, 64, 1); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2); return t; })();
-      const iron = new THREE.MeshStandardMaterial({ map: lamTex, metalness: 0.7, roughness: 0.45 });
-      const cuTex = (() => { const c = document.createElement('canvas'); c.width = 32; c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#b8692f'; g.fillRect(0, 0, 32, 128); g.fillStyle = '#7a3e16'; for (let i = 0; i < 128; i += 4) g.fillRect(0, i, 32, 1.2); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, 6); t.colorSpace = THREE.SRGBColorSpace; return t; })();
-      const cu = new THREE.MeshStandardMaterial({ map: cuTex, metalness: 0.8, roughness: 0.35 });
+      const iron = G3.bleche(THREE);
       const bx = (w, h, d, x, y, z, m = iron) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; scene.add(o); return o; };
       const legH = 0.12, CW = 0.04;
       bx(0.2, CW, CW, 0, CW / 2, 0); bx(CW, legH, CW, -0.08, CW + legH / 2, 0); bx(CW, legH, CW, 0.08, CW + legH / 2, 0);
       const yoke = bx(0.2, CW, CW, 0, CW + legH + CW / 2, 0);
-      const coil1 = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.09, 32), cu); coil1.position.set(-0.08, CW + legH / 2, 0); coil1.castShadow = true; scene.add(coil1);
-      const coil2 = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.09, 32), cu); coil2.position.set(0.08, CW + legH / 2, 0); coil2.castShadow = true; scene.add(coil2);
-      const hiC = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.007, 12, 32), M.copper); hiC.rotation.x = Math.PI / 2; hiC.position.set(0.08, CW + legH / 2, 0); scene.add(hiC);
+      const coils = {}; // Spulen mit aufgedruckter Windungszahl
+      const spuleN = (n, x) => { const k = n + '|' + x; if (!coils[k]) { const c = G3.spule(THREE, { L: 0.098, r: 0.037, ri: 0.0285, draht: n <= 250 ? 0.0042 : n <= 500 ? 0.003 : 0.0021, text: n + ' Wdg.' }); c.position.set(x, CW + legH / 2, 0); scene.add(c); coils[k] = c; } return coils[k]; };
+      const zeigeSpulen = () => { for (const k in coils) coils[k].visible = false; spuleN(S.N1, -0.08).visible = true; if (S.N2 !== 6) spuleN(S.N2, 0.08).visible = true; }; zeigeSpulen();
+      const hiC = new THREE.Group(); hiC.position.set(0.08, CW + legH / 2, 0); scene.add(hiC); // Hochstromspule: 6 dicke Windungen
+      { const p = []; for (let i = 0; i <= 6 * 40; i++) { const a = i / 40 * 6.2832; p.push(new THREE.Vector3(Math.sin(a) * 0.036, -0.036 + i / 240 * 0.072, Math.cos(a) * 0.036)); } hiC.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 320, 0.0046, 14), M.copper)); for (const y of [-0.036, 0.036]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.009, 0.05), M.copper); b.position.set(0.004, y, 0.055); hiC.add(b); } }
       let l1 = null, l2 = null;
       const psu = powerSupply(THREE, { w: 0.24, h: 0.12, d: 0.18, label: 'Netzgerät ~ 0 … 24 V', displays: 1, knobs: 2, sockets: ['red', 'black'] }); psu.position.set(-0.36, 0, -0.08); psu.rotation.y = 0.45; scene.add(psu);
-      const meter = x => { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.15, 0.03), new THREE.MeshStandardMaterial({ color: 0xd8b21c, roughness: 0.5 })); b.position.y = 0.075; g.add(b); const d1 = makeDisplay(THREE, 256, 96), d2 = makeDisplay(THREE, 256, 96); const m1 = new THREE.Mesh(new THREE.PlaneGeometry(0.075, 0.028), new THREE.MeshBasicMaterial({ map: d1.tex, toneMapped: false })); m1.position.set(0, 0.12, 0.0155); const m2 = new THREE.Mesh(new THREE.PlaneGeometry(0.075, 0.028), new THREE.MeshBasicMaterial({ map: d2.tex, toneMapped: false })); m2.position.set(0, 0.085, 0.0155); g.add(m1, m2); g.position.set(x, 0, 0.02); g.rotation.y = -Math.sign(x) * 0.5; scene.add(g); return [d1, d2]; };
-      const [dU1, dI1] = meter(-0.2), [dU2, dI2] = meter(0.3);
+      const meter = (x, z, r, titel) => { const g = G3.multimeter(THREE, makeDisplay, { titel }); g.position.set(x, 0, z); g.rotation.y = r; scene.add(g); return g; };
+      const mA = meter(-0.2, 0.12, 0.35, 'primär'), mB = meter(0.24, 0.1, -0.35, 'sekundär'), [dU1, dI1] = mA.anzeigen, [dU2, dI2] = mB.anzeigen;
       scene.updateMatrixWorld(true);
-      scene.add(cable(THREE, psu.socketWorld(0), new THREE.Vector3(-0.1, 0.06, 0.035), 0xc4231b, 0.03), cable(THREE, psu.socketWorld(1), new THREE.Vector3(-0.06, 0.06, 0.035), 0x151515, 0.03));
+      const wp = o => o.getWorldPosition(new THREE.Vector3()), c1 = spuleN(S.N1, -0.08).buchsen.map(wp), c2 = [new THREE.Vector3(0.056, 0.054, 0.048), new THREE.Vector3(0.104, 0.054, 0.048)], bA = mA.buchsen.map(wp), bB = mB.buchsen.map(wp);
+      scene.add(cable(THREE, psu.socketWorld(0), bA[0], 0xc4231b, 0.05), cable(THREE, bA[2], c1[0], 0xc4231b, 0.02), cable(THREE, psu.socketWorld(1), c1[1], 0x151515, 0.05), cable(THREE, c1[1].clone().add(new THREE.Vector3(0, 0, 0.004)), bA[1], 0x151515, 0.025));
+      scene.add(cable(THREE, c2[0], bB[0], 0x1f4fb8, 0.03), cable(THREE, c2[1], bB[1], 0x151515, 0.02), cable(THREE, bB[2], new THREE.Vector3(0.13, 0.02, 0.2), 0x1f4fb8, 0.01), cable(THREE, bB[1].clone().add(new THREE.Vector3(0, 0, 0.004)), new THREE.Vector3(0.09, 0.02, 0.2), 0x151515, 0.01));
       // Verbraucher
-      const loadG = new THREE.Group(); loadG.position.set(0.18, 0, 0.12); scene.add(loadG);
+      const loadG = new THREE.Group(); loadG.position.set(0.11, 0, 0.2); scene.add(loadG);
       const bulbMat = new THREE.MeshBasicMaterial({ color: 0x555048, toneMapped: false }), nailMat = new THREE.MeshStandardMaterial({ color: 0x7a7f84, metalness: 0.8, roughness: 0.4, emissive: 0x000000 });
       const bulbLight = new THREE.PointLight(0xffb060, 0, 0.6, 2); bulbLight.position.set(0, 0.06, 0); loadG.add(bulbLight);
       function buildLoad() {
         for (let i = loadG.children.length - 1; i >= 0; i--) if (loadG.children[i] !== bulbLight) loadG.remove(loadG.children[i]);
         const id = S.load.id;
-        if (id === 'lamp') { const b = new THREE.Mesh(new THREE.SphereGeometry(0.016, 24, 16), bulbMat); b.position.y = 0.05; const s = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.03, 16), M.steel); s.position.y = 0.025; loadG.add(b, s); }
+        if (id === 'lamp') { const b = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 20, 14), bulbMat); b.position.y = 0.052; const gl = new THREE.Mesh(new THREE.SphereGeometry(0.016, 40, 28), G3.glas(THREE, 0xffffff, 0.16)); gl.position.y = 0.052; const s = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.02, 32), M.brass); s.position.y = 0.03; const f = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.02, 0.045), M.housingLight); f.position.y = 0.01; loadG.add(b, gl, s, f); }
         else if (id === 'nail') { for (const z of [-0.035, 0.035]) { const bar = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.03, 0.012), M.copper); bar.position.set(0, 0.025, z); loadG.add(bar); } if (!S.melted) { const n = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0022, 0.08, 12), nailMat); n.rotation.x = Math.PI / 2; n.position.y = 0.04; loadG.add(n); } const tray = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.008, 0.1), new THREE.MeshStandardMaterial({ color: 0xd8d2c4, roughness: 0.9 })); tray.position.y = 0.004; loadG.add(tray); }
         else if (id !== 'open') { const r = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 0.08), new THREE.MeshStandardMaterial({ color: 0xd9c48a, roughness: 0.6 })); r.position.y = 0.015; loadG.add(r); }
-        coil2.visible = S.N2 !== 6; hiC.visible = S.N2 === 6;
+        zeigeSpulen(); hiC.visible = S.N2 === 6;
         if (l1) scene.remove(l1); if (l2) scene.remove(l2);
-        l1 = label(THREE, `N₁ = ${S.N1}`, { color: '#ece6dc', size: 0.012 }); l1.position.set(-0.08, 0.2, 0.04); l2 = label(THREE, `N₂ = ${S.N2}`, { color: '#ece6dc', size: 0.012 }); l2.position.set(0.08, 0.2, 0.04); scene.add(l1, l2);
+        l1 = label(THREE, `N₁ = ${S.N1}`, { color: '#ece6dc', size: 0.012 }); l1.position.set(-0.08, 0.215, 0.03); l2 = label(THREE, `N₂ = ${S.N2}`, { color: '#ece6dc', size: 0.012 }); l2.position.set(0.08, 0.215, 0.03); scene.add(l1, l2);
       }
       // Modell: Fluss als Leuchtpunkte entlang des Kernwegs
       const fPool = glowPool(THREE, scene, 40, 0x86dcff, 0.012); let fPhase = 0;

@@ -55,8 +55,8 @@ const svgMarkup = () => `
 <g id="gWaveG" opacity="0">
   <rect x="34" y="40" width="932" height="236" rx="8" fill="#0a0c0e" stroke="#5a4b8a"/>
   <foreignObject x="40" y="46" width="920" height="224"><canvas xmlns="http://www.w3.org/1999/xhtml" id="gWaveCv" width="460" height="112" style="width:100%;height:100%;display:block"></canvas></foreignObject>
-  <text id="gWaveT" x="50" y="66" fill="#c7b6ff" font-size="12"></text>
-  <text x="50" y="262" fill="#8e979d" font-size="11">Hell nur dort, wo die Wellen aller Spalte im Gleichtakt ankommen. Schon kleine Abweichungen löschen sich aus.</text>
+  <text id="gWaveT" x="50" y="66" fill="#e2d8ff" font-size="13" paint-order="stroke" stroke="#0a0c0e" stroke-width="5" stroke-linejoin="round"></text>
+  <text x="50" y="262" fill="#ece6dc" font-size="12" paint-order="stroke" stroke="#0a0c0e" stroke-width="5" stroke-linejoin="round">Hell nur dort, wo die Wellen aller Spalte im Gleichtakt ankommen. Schon kleine Abweichungen löschen sich aus.</text>
 </g>
 <g id="gPhG" opacity="0">
   <rect x="748" y="118" width="208" height="150" rx="8" fill="rgba(10,12,14,.9)" stroke="#323a42"/>
@@ -313,30 +313,31 @@ export default {
     // ======================= Ansicht 3D =======================
     async function view3d(box, MM) {
       const { createLab, mats, label } = await import('../js/lib/lab3d.js');
-      const lab = await createLab(box, { cam: [-0.35, 0.75, 1.25], target: [0.55, 0.12, 0], table: [3, 2.2], bloom: [0.9, 0.45, 0.8], room: 0.22, minDist: 0.2, maxDist: 4, fov: 40 });
+      const G3 = await import('../js/lib/geraete.js');
+      const lab = await createLab(box, { cam: [-0.45, 0.62, 0.95], target: [0.42, 0.1, 0.02], table: [2.9, 2.1], mitte: [0.5, 0], bloom: [0.9, 0.45, 0.8], room: 0.22, minDist: 0.2, maxDist: 4, fov: 40 });
       const { THREE, scene } = lab; const M = mats(THREE);
       box.insertAdjacentHTML('beforeend', '<div class="hint">Drehen: ziehen · Zoom: Mausrad · Gemessen wird im 2D-Aufbau</div>');
       const YB = 0.16, XG = 0.0, SW = 2.0;
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.03, 0.08), new THREE.MeshStandardMaterial({ color: 0x6c7378, metalness: 0.9, roughness: 0.35 })); rail.position.set(0.5, 0.015, 0); rail.castShadow = rail.receiveShadow = true; scene.add(rail);
-      const rider = (x, h) => { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.025, 0.1), M.housing); b.position.y = 0.042; const r = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, h, 16), M.steel); r.position.y = 0.055 + h / 2; g.add(b, r); g.position.x = x; scene.add(g); return g; };
+      const rail = G3.bank(THREE, 2.1); rail.position.set(0.5, 0, 0); scene.add(rail);
+      const rider = (x, h) => { const g = G3.reiter(THREE, x, 0.055 + h); scene.add(g); return g; };
       // Lichtquelle (Laser bzw. Lampengehäuse)
       rider(-0.3, YB - 0.075);
       const laser = new THREE.Group(); laser.position.set(-0.3, YB, 0); scene.add(laser);
-      const lb = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.14, 32), new THREE.MeshStandardMaterial({ color: 0x2b3034, metalness: 0.6, roughness: 0.35 })); lb.rotation.z = Math.PI / 2; lb.castShadow = true; laser.add(lb);
+      const lb = G3.laserkopf(THREE, 0.15); laser.add(lb);
       const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.09, 0.09), M.housing); lamp.position.x = -0.02; lamp.castShadow = true; laser.add(lamp);
       const ap = new THREE.Mesh(new THREE.CircleGeometry(0.004, 16), new THREE.MeshBasicMaterial({ color: 0xff2020, toneMapped: false })); ap.rotation.y = Math.PI / 2; ap.position.x = 0.071; laser.add(ap);
       // Gitter im Diahalter
       rider(XG, YB - 0.075);
       const holder = new THREE.Group(); holder.position.set(XG, YB, 0); scene.add(holder);
-      holder.add(new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.07, 0.07), M.black));
+      holder.add(G3.rahmen(THREE, 0.07, 0.036, 0.006));
       const gridTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#9aa6b0'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#5c6670'; for (let i = 0; i < 128; i += 2) g.fillRect(i, 0, 1, 128); return new THREE.CanvasTexture(c); })();
-      const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.036, 0.036), new THREE.MeshStandardMaterial({ map: gridTex, metalness: 0.9, roughness: 0.15, transparent: true, opacity: 0.85 })); glass.rotation.y = -Math.PI / 2; glass.position.x = -0.0035; holder.add(glass);
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.036, 0.036), new THREE.MeshPhysicalMaterial({ map: gridTex, roughness: 0.12, metalness: 0.2, transparent: true, opacity: 0.55, iridescence: 1, iridescenceIOR: 1.9, side: THREE.DoubleSide, depthWrite: false })); glass.rotation.y = -Math.PI / 2; holder.add(glass);
       // breiter Schirm
       const screen = new THREE.Group(); scene.add(screen);
       const cvs = document.createElement('canvas'); cvs.width = 2048; cvs.height = 128; const sg = cvs.getContext('2d'); const sTex = new THREE.CanvasTexture(cvs); sTex.colorSpace = THREE.SRGBColorSpace;
       const scr = new THREE.Mesh(new THREE.PlaneGeometry(SW, 0.12), new THREE.MeshBasicMaterial({ map: sTex, toneMapped: false })); scr.rotation.y = -Math.PI / 2; screen.add(scr);
-      const back = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.14, SW + 0.02), new THREE.MeshStandardMaterial({ color: 0x8d8a84, roughness: 0.9 })); back.position.x = 0.006; screen.add(back);
-      for (const z of [-0.8, 0.8]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, YB - 0.07, 12), M.steel); r.position.set(0.006, -(YB - 0.07) / 2 - 0.07, z); screen.add(r); const f = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 0.12), M.housing); f.position.set(0.006, -YB + 0.01, z); screen.add(f); }
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.14, SW + 0.02), new THREE.MeshStandardMaterial({ color: 0x33373a, roughness: 0.6 })); back.position.x = 0.006; screen.add(back);
+      for (const z of [-0.8, 0.8]) { const f = G3.stativ(THREE, YB - 0.05, { r: 0.05, stange: 0.007 }); f.position.set(0.012, -YB, z); screen.add(f); }
       // Strahlen: Laser = einzelne Zylinder, Weißlicht = farbige Fächer
       const beamIn = new THREE.Mesh(new THREE.CylinderGeometry(0.0013, 0.0013, 1, 8), new THREE.MeshBasicMaterial({ color: 0xff3030, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
       scene.add(beamIn);

@@ -206,6 +206,7 @@ export default {
     gR.append(el('div', { class: 'bar' }, bRamp, bPt, bClr));
     const dT = display('Ofentemperatur ϑ'), dI = display('Auffängerstrom I_A');
     const gL = group('Live-Werte'); gL.append(dT, dI);
+    gGas.append(button('Beispiel: Neon bei 45 V', () => { sGas.set('ne'); setGas('ne'); sU.set(45, true); }));
     controls.append(gGas, gO, gB, gR, gL);
     function setGas(id) {
       if (S.ramp) stopRamp(false);
@@ -395,27 +396,32 @@ export default {
     // ======================= Ansicht 3D =======================
     async function view3d(box, MM) {
       const { createLab, mats, cable, powerSupply, socket, label, glassMaterial, glowPool } = await import('../js/lib/lab3d.js');
-      const lab = await createLab(box, { cam: [-0.05, 0.34, 0.62], target: [-0.08, 0.14, 0], table: [3, 1.6], bloom: [0.85, 0.5, 0.8], room: 0.35, minDist: 0.15, maxDist: 2.4, fov: 34 });
+      const G3 = await import('../js/lib/geraete.js');
+      const lab = await createLab(box, { cam: [-0.06, 0.36, 0.94], target: [0.0, 0.13, 0.02], table: [3, 1.6], bloom: [0.85, 0.5, 0.8], room: 0.44, minDist: 0.15, maxDist: 2.4, fov: 34 });
       const { THREE, scene } = lab; const M = mats(THREE);
       box.insertAdjacentHTML('beforeend', '<div class="hint">Drehen: ziehen · Zoom: Mausrad</div>');
       const OX = -0.24, OY = 0.16; // Röhrenmitte
       // Ofen
       const oven = new THREE.Group(); oven.position.set(OX, 0, 0); scene.add(oven);
-      const steel = new THREE.MeshStandardMaterial({ color: 0x9aa0a4, metalness: 0.85, roughness: 0.35 });
+      const steel = new THREE.MeshStandardMaterial({ color: 0xa7adb0, metalness: 0.45, roughness: 0.42 });
       const shell = (w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), steel); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; oven.add(m); };
       shell(0.3, 0.012, 0.22, 0, 0.026, 0); shell(0.3, 0.012, 0.22, 0, 0.3, 0); shell(0.012, 0.28, 0.22, -0.144, 0.163, 0); shell(0.012, 0.28, 0.22, 0.144, 0.163, 0); shell(0.3, 0.28, 0.012, 0, 0.163, -0.104);
-      const frontFrame = new THREE.Mesh(new THREE.RingGeometry(0.085, 0.13, 48), steel); frontFrame.position.set(0, 0.163, 0.11); oven.add(frontFrame);
+      { const s = new THREE.Shape([[-0.15, -0.143], [0.15, -0.143], [0.15, 0.143], [-0.15, 0.143]].map(p => new THREE.Vector2(...p))), h = new THREE.Path(); h.absarc(0, 0, 0.085, 0, Math.PI * 2, true); s.holes.push(h);
+        const f = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.005, bevelEnabled: true, bevelSize: 0.001, bevelThickness: 0.001, bevelSegments: 2, curveSegments: 64 }), steel); f.position.set(0, 0.163, 0.105); oven.add(f);
+        const r = new THREE.Mesh(new THREE.TorusGeometry(0.087, 0.004, 14, 90), M.housing); r.position.set(0, 0.163, 0.112); oven.add(r);
+        for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.39, b = new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0032, 0.003, 6), M.steel); b.rotation.x = Math.PI / 2; b.position.set(Math.cos(a) * 0.099, 0.163 + Math.sin(a) * 0.099, 0.1125); oven.add(b); }
+        const t = G3.schrift(THREE, 'Röhrenofen  max. 230 °C', { w: 0.1, h: 0.01, farbe: '#16181a' }); t.position.set(-0.085, 0.292, 0.1115); oven.add(t); }
       const win = new THREE.Mesh(new THREE.CircleGeometry(0.085, 48), glassMaterial(THREE, [0.8, 0.7, 0.6])); win.position.set(0, 0.163, 0.111); win.renderOrder = 6; oven.add(win);
       const inner = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.26, 0.2), new THREE.MeshStandardMaterial({ color: 0x15181b, roughness: 0.9, side: THREE.BackSide })); inner.position.y = 0.163; oven.add(inner);
       const coilMat = new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false });
-      for (let i = 0; i < 2; i++) { const c = new THREE.Mesh(new THREE.TorusKnotGeometry(0.1, 0.0025, 200, 6, 1, 18), coilMat); c.scale.set(1.2, 0.08, 0.7); c.position.set(0, 0.05 + i * 0.22, -0.02); oven.add(c); }
+      for (const y of [0.048, 0.282]) { const P = []; for (let i = 0; i <= 520; i++) { const u = i / 520, w = u * 65 * Math.PI * 2; P.push(new THREE.Vector3(-0.12 + 0.24 * u, y + Math.sin(w) * 0.006, -0.05 + Math.cos(w) * 0.006)); } const c = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), 1000, 0.0011, 5), coilMat); c.userData.ohneSchatten = true; oven.add(c); } // Heizwendeln
       const heatLight = new THREE.PointLight(0xff6a2a, 0, 0.5, 2); heatLight.position.set(0, 0.08, 0); oven.add(heatLight);
       const thermo = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.16, 12), glassMaterial(THREE)); thermo.position.set(0.1, 0.36, 0); oven.add(thermo);
       const merc = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0018, 1, 8), new THREE.MeshBasicMaterial({ color: 0xd23b2a })); oven.add(merc);
       const legs = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.02, 0.18), M.black); legs.position.y = 0.01; oven.add(legs);
       // Stativ für die Neon-Röhre
       const nstand = new THREE.Group(); nstand.position.set(OX, 0, 0); scene.add(nstand);
-      const nb = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.02, 0.1), M.housing); nb.position.y = 0.01; const nr = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, OY - 0.04, 16), M.steel); nr.position.y = (OY - 0.04) / 2 + 0.02;
+      const nb = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.016, 0.1), M.housing); nb.position.y = 0.008; const nr = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, OY - 0.04, 16), M.steel); nr.position.y = (OY - 0.04) / 2 + 0.02;
       const nh = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.02, 0.03), M.housing); nh.position.y = OY - 0.035; nstand.add(nb, nr, nh);
       // Röhre (gemeinsam)
       const tube = new THREE.Group(); tube.position.set(OX, OY, 0); scene.add(tube);
@@ -427,18 +433,19 @@ export default {
       const anode = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.002, 32), M.steel); anode.rotation.z = Math.PI / 2; anode.position.x = 0.064; tube.add(anode);
       const zoneMat = () => new THREE.MeshBasicMaterial({ color: 0xff6a1a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
       const zoneMeshes = Array.from({ length: 5 }, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), zoneMat()); m.visible = false; tube.add(m); return m; });
+      for (const [x, y0] of [[-0.062, -0.006], [0.04, -0.018], [0.064, -0.02]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.0006, 0.0006, 0.03 + y0, 8), M.steel); w.position.set(x, y0 - (0.03 + y0) / 2, 0); tube.add(w); }
       const dischargeM = new THREE.Mesh(new THREE.CapsuleGeometry(0.025, 0.11, 8, 24), new THREE.MeshBasicMaterial({ color: 0x6fa8ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); dischargeM.rotation.z = Math.PI / 2; tube.add(dischargeM);
       // Geräte
       const ctl = powerSupply(THREE, { w: 0.24, h: 0.13, d: 0.2, label: 'Franck-Hertz-Betriebsgerät', displays: 3, knobs: 3, sockets: ['yellow', 'black', 'red', 'blue', 'black'] });
-      ctl.position.set(0.1, 0, 0.18); ctl.rotation.y = -0.15; scene.add(ctl);
-      const osc = powerSupply(THREE, { w: 0.26, h: 0.18, d: 0.22, label: 'Oszilloskop (XY)', displays: 0, knobs: 4, sockets: ['blue', 'black'], color: 'light' });
-      osc.position.set(0.32, 0, -0.06); osc.rotation.y = -0.5; scene.add(osc);
+      ctl.position.set(0.06, 0, 0.17); ctl.rotation.y = -0.1; scene.add(ctl);
+      const osc = new THREE.Group();
+      osc.position.set(0.31, 0, -0.08); osc.rotation.y = -0.35; scene.add(osc);
       const sc = document.createElement('canvas'); sc.width = 320; sc.height = 220; const sg = sc.getContext('2d'); const scTex = new THREE.CanvasTexture(sc); scTex.colorSpace = THREE.SRGBColorSpace;
-      const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.096), new THREE.MeshBasicMaterial({ map: scTex, toneMapped: false })); scr.position.set(-0.04, 0.1, 0.1166); osc.add(scr);
+      const osz = G3.oszilloskop(THREE, scTex, { w: 0.29, h: 0.17, d: 0.2, sw: 0.165, sh: 0.113, titel: 'Oszilloskop · XY-Betrieb' }); osc.add(osz);
       const sK = socket(THREE, 'yellow'), sGd = socket(THREE, 'red'); sK.position.set(OX - 0.03, 0.034, 0.112); sGd.position.set(OX + 0.03, 0.034, 0.112); scene.add(sK, sGd);
       scene.updateMatrixWorld(true);
       const wp = o => o.getWorldPosition(new THREE.Vector3());
-      scene.add(cable(THREE, wp(sK), ctl.socketWorld(0), 0xd8b21c, 0.02), cable(THREE, wp(sGd), ctl.socketWorld(2), 0xc4231b, 0.03), cable(THREE, ctl.socketWorld(3), osc.socketWorld(0), 0x1f4fb8, 0.03), cable(THREE, ctl.socketWorld(4), osc.socketWorld(1), 0x151515, 0.04));
+      scene.add(cable(THREE, wp(sK), ctl.socketWorld(0), 0xd8b21c, 0.02), cable(THREE, wp(sGd), ctl.socketWorld(2), 0xc4231b, 0.03), cable(THREE, ctl.socketWorld(3), wp(osz.bnc[0]), 0x1f4fb8, 0.03), cable(THREE, ctl.socketWorld(4), wp(osz.bnc[1]), 0x151515, 0.04));
       // Modell
       const modelG = new THREE.Group(); tube.add(modelG);
       const ePool = glowPool(THREE, modelG, 70, 0x86dcff, 0.005), fPool = glowPool(THREE, modelG, 80, 0xb98cff, 0.016);

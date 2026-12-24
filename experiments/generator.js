@@ -283,38 +283,45 @@ export default {
     // ======================= Ansicht 3D =======================
     async function view3d(box, MM) {
       const { createLab, mats, cable, label, arrow, glowPool } = await import('../js/lib/lab3d.js');
-      const lab = await createLab(box, { cam: [0.1, 0.22, 0.33], target: [0.0, 0.115, 0.0], table: [1.8, 1.2], bloom: [0.7, 0.45, 0.85], room: 0.5, minDist: 0.12, maxDist: 2.2, fov: 36 });
+      const G3 = await import('../js/lib/geraete.js');
+      const lab = await createLab(box, { cam: [0.17, 0.28, 0.54], target: [-0.03, 0.085, 0.0], table: [1.8, 1.2], bloom: [0.7, 0.45, 0.85], room: 0.5, minDist: 0.12, maxDist: 2.2, fov: 36 });
       const { THREE, scene } = lab; const M = mats(THREE);
       box.insertAdjacentHTML('beforeend', '<div class="hint">Drehen: ziehen · Zoom: Mausrad</div>');
       const Y = 0.12, W = 0.05, Hh = 0.04;                              // Achshöhe, Spulenbreite (quer), Länge entlang der Achse
-      const base = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.014, 0.3), new THREE.MeshStandardMaterial({ color: 0x9aa0a6, metalness: 0.7, roughness: 0.4 })); base.position.y = 0.007; base.receiveShadow = true; scene.add(base);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.014, 0.3), new THREE.MeshStandardMaterial({ color: 0x59636b, metalness: 0.5, roughness: 0.45 })); base.position.y = 0.007; base.receiveShadow = true; scene.add(base);
       const matR = new THREE.MeshStandardMaterial({ color: 0xc4231b, roughness: 0.45 }), matG = new THREE.MeshStandardMaterial({ color: 0x2f8a3c, roughness: 0.45 });
       const mags = [], hh = [];
-      for (const [x, m] of [[-0.075, matR], [0.075, matG]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.08), m); b.position.set(x, 0.094, 0); b.castShadow = true; scene.add(b); mags.push(b); }
-      for (const x of [-0.036, 0.036]) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.006, 12, 48), M.copper); r.rotation.y = Math.PI / 2; r.position.set(x, 0.12, 0); r.castShadow = true; scene.add(r); hh.push(r); }
-      const lN = label(THREE, 'N', { color: '#ffffff', size: 0.02 }); lN.position.set(-0.075, 0.2, 0.045); const lS = label(THREE, 'S', { color: '#ffffff', size: 0.02 }); lS.position.set(0.075, 0.2, 0.045); scene.add(lN, lS);
+      for (const [x, m] of [[-0.075, matR], [0.075, matG]]) { const s = x < 0 ? 1 : -1, b = new THREE.Group(); b.position.set(x, 0.094, 0); scene.add(b); mags.push(b);
+        const k = G3.pol(THREE, 0.05, 0.15, 0.08, x < 0, { buchstabe: 0.034 }); b.add(k); // Klotz mit gewölbtem Polschuh
+        const sh = new THREE.Shape(), R = 0.041, cx = 0.05; sh.moveTo(0, -0.018); sh.lineTo(0.022, -0.018); for (let i = 0; i <= 28; i++) { const a = -0.82 + i / 28 * 1.64; sh.lineTo(cx - Math.cos(a) * R, 0.026 + Math.sin(a) * R); } sh.lineTo(0.022, 0.07); sh.lineTo(0, 0.07); sh.closePath();
+        const ps = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.066, bevelEnabled: true, bevelSize: 0.0008, bevelThickness: 0.0008, bevelSegments: 2, curveSegments: 24 }), new THREE.MeshStandardMaterial({ color: 0x8e9498, metalness: 0.9, roughness: 0.35 })); ps.rotation.y = s < 0 ? Math.PI : 0; ps.position.set(s * 0.025, 0, -s * 0.033); b.add(ps); }
+      for (const x of [-0.036, 0.036]) { const r = G3.spule(THREE, { L: 0.016, r: 0.072, ri: 0.062, draht: 0.0022, flansch: 0.002, eckig: false, buchsen: false }); r.rotation.z = Math.PI / 2; r.position.set(x, 0.12, 0); scene.add(r); hh.push(r); }
+      const lN = label(THREE, 'N', { color: '#ffffff', size: 0.02 }); lN.position.set(-0.075, 0.2, 0.045); const lS = label(THREE, 'S', { color: '#ffffff', size: 0.02 }); lS.position.set(0.075, 0.2, 0.045); 
       // Achse entlang z, Lager, Schleifringe vorn, Riemenscheibe hinten
       const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.26, 16), M.steel); axle.rotation.x = Math.PI / 2; axle.position.set(0, Y, 0.02); scene.add(axle);
-      for (const z of [-0.09, 0.12]) { const br = new THREE.Mesh(new THREE.BoxGeometry(0.008, Y, 0.008), M.steel); br.position.set(0, Y / 2, z); scene.add(br); }
+      for (const z of [-0.09, 0.12]) { const br = new THREE.Mesh(new THREE.BoxGeometry(0.014, Y - 0.008, 0.008), M.steel); br.position.set(0, Y / 2, z); scene.add(br); const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.0105, 0.0105, 0.011, 40), M.brass); lg.rotation.x = Math.PI / 2; lg.position.set(0, Y, z); scene.add(lg); }
       const rot = new THREE.Group(); rot.position.set(0, Y, 0); scene.add(rot);
       const cu = M.copper; const bar = (w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), cu); m.position.set(x, y, z); m.castShadow = true; rot.add(m); return m; };
-      bar(0.007, 0.007, Hh + 0.007, 0, W / 2, 0); bar(0.007, 0.007, Hh + 0.007, 0, -W / 2, 0); bar(0.007, W, 0.007, 0, 0, Hh / 2); bar(0.007, W, 0.007, 0, 0, -Hh / 2);
+      { for (const [i, j] of [-1.5, -0.5, 0.5, 1.5].flatMap(i => [-1, 0, 1].map(j => [i, j]))) { // gewickelte Spule: 12 sichtbare Drähte
+          const q = 0.00095, f = j * q * 1.95, h = W / 2 + f, w = Hh / 2 + f, sh = 0.004, P = []; for (const [cz, cy, a0] of [[1, -1, -Math.PI / 2], [1, 1, 0], [-1, 1, Math.PI / 2], [-1, -1, Math.PI]]) for (let k = 0; k <= 6; k++) { const t = a0 + k / 6 * Math.PI / 2; P.push(new THREE.Vector3(i * q * 1.95, cy * (h - sh) + Math.sin(t) * sh, cz * (w - sh) + Math.cos(t) * sh)); }
+          rot.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P, true, 'catmullrom', 0.02), 140, q, 8, true), cu)); }
+        const kern = new THREE.Mesh(new THREE.BoxGeometry(0.0085, W - 0.006, Hh - 0.006), new THREE.MeshStandardMaterial({ color: 0x2a2521, roughness: 0.6 })); rot.add(kern); }
       for (const z of [0.07, 0.085]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.007, 24), M.brass); r.rotation.x = Math.PI / 2; r.position.z = z; rot.add(r); }
       const commG = new THREE.Group(); rot.add(commG); for (const a of [0, Math.PI]) { const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.014, 24, 1, false, a + 0.15, Math.PI - 0.3), M.brass); seg.rotation.x = Math.PI / 2; seg.position.z = 0.078; commG.add(seg); }
       const pulley = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.008, 32), M.black); pulley.rotation.x = Math.PI / 2; pulley.position.z = -0.1; rot.add(pulley);
-      const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.06, 32), new THREE.MeshStandardMaterial({ color: 0x8a9095, metalness: 0.9, roughness: 0.35 })); motor.rotation.x = Math.PI / 2; motor.position.set(0, 0.04, -0.13); scene.add(motor);
-      const belt = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.002, 6, 40), M.black); belt.scale.set(0.45, 1, 1); belt.position.set(0, 0.08, -0.1); scene.add(belt);
+      const motor = new THREE.Mesh(new THREE.LatheGeometry([[0, -0.03], [0.022, -0.03], [0.025, -0.027], ...[-0.02, -0.013, -0.006, 0.001, 0.008, 0.015].flatMap(y => [[0.025, y], [0.0225, y + 0.001], [0.0225, y + 0.0035], [0.025, y + 0.0045]]), [0.025, 0.027], [0.022, 0.03], [0.006, 0.03], [0.006, 0.036], [0, 0.036]].map(([x, y]) => new THREE.Vector2(x, y)), 56), new THREE.MeshStandardMaterial({ color: 0x5c6f7c, metalness: 0.7, roughness: 0.38 })); motor.rotation.x = Math.PI / 2; motor.position.set(0, 0.04, -0.13); scene.add(motor);
+      const belt = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.0018, 10, 80), M.black); belt.scale.set(0.45, 1, 1); belt.position.set(0, 0.08, -0.1); scene.add(belt);
       for (const x of [-0.012, 0.012]) { const brush = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.012, 0.006), M.black); brush.position.set(x, Y - 0.014, 0.078); scene.add(brush); }
       // Lampe
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.014, 24, 16), new THREE.MeshBasicMaterial({ color: 0x555048, toneMapped: false, transparent: true, opacity: 0.9 })); bulb.position.set(0.16, 0.04, 0.1); scene.add(bulb);
-      const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.014, 16), M.steel); sock.position.set(0.16, 0.02, 0.1); scene.add(sock);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 24, 16), new THREE.MeshBasicMaterial({ color: 0x555048, toneMapped: false })); bulb.position.set(0.16, 0.048, 0.1); scene.add(bulb); { const g = new THREE.Mesh(new THREE.SphereGeometry(0.0145, 48, 32), G3.glas(THREE, 0xffffff, 0.15)); g.position.copy(bulb.position); scene.add(g); const f = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.012, 0.036), M.housing); f.position.set(0.16, 0.0205, 0.1); scene.add(f); }
+      const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.013, 32), M.brass); sock.position.set(0.16, 0.031, 0.1); scene.add(sock);
       const bulbLight = new THREE.PointLight(0xffc870, 0, 0.6, 2); bulbLight.position.copy(bulb.position); scene.add(bulbLight);
-      scene.add(cable(THREE, new THREE.Vector3(-0.012, Y - 0.02, 0.078), new THREE.Vector3(0.15, 0.02, 0.1), 0xc4231b, 0.04), cable(THREE, new THREE.Vector3(0.012, Y - 0.02, 0.078), new THREE.Vector3(0.17, 0.02, 0.1), 0x151515, 0.05));
+      scene.add(cable(THREE, new THREE.Vector3(-0.012, Y - 0.02, 0.078), new THREE.Vector3(0.145, 0.027, 0.115), 0xc4231b, 0.04, 0.024), cable(THREE, new THREE.Vector3(0.012, Y - 0.02, 0.078), new THREE.Vector3(0.175, 0.027, 0.115), 0x151515, 0.05, 0.024));
       // Oszilloskop
       const osc = new THREE.Group(); osc.position.set(-0.22, 0, -0.12); osc.rotation.y = 0.5; scene.add(osc);
-      const ob = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.15, 0.18), M.housingLight); ob.position.y = 0.075; ob.castShadow = true; osc.add(ob);
+      
       const sc = document.createElement('canvas'); sc.width = 320; sc.height = 220; const sg = sc.getContext('2d'); const scTex = new THREE.CanvasTexture(sc); scTex.colorSpace = THREE.SRGBColorSpace;
-      const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.096), new THREE.MeshBasicMaterial({ map: scTex, toneMapped: false })); scr.position.set(-0.035, 0.08, 0.0905); osc.add(scr);
+      osc.position.set(-0.29, 0, -0.06); osc.add(G3.oszilloskop(THREE, scTex, { w: 0.26, h: 0.15, d: 0.18, sw: 0.145, sh: 0.1 }));
       // Modell
       const modelG = new THREE.Group(); scene.add(modelG);
       const bArr = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const a = arrow(THREE, 0x86dcff, { radius: 0.0009, head: 0.006 }); a.set(new THREE.Vector3(-0.05, Y - 0.03 + i * 0.03, -0.03 + j * 0.03), new THREE.Vector3(0.1, 0, 0)); bArr.push(a); modelG.add(a); }

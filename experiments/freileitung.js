@@ -32,7 +32,7 @@ function solve(U0, k, RL, burnt) {
 }
 
 const svgMarkup = () => `
-<svg viewBox="0 0 1000 620" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" role="img" aria-label="Modell einer Freileitung von oben: Netzgerät, Transformator, lange Leitung, Transformator, Lampe und vier Messgeräte">
+<svg viewBox="0 75 1000 620" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif" role="img" aria-label="Modell einer Freileitung von oben: Netzgerät, Transformator, lange Leitung, Transformator, Lampe und vier Messgeräte">
 <defs>
   <linearGradient id="fBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c2024"/><stop offset="1" stop-color="#121518"/></linearGradient>
   <linearGradient id="fWood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6b5139"/><stop offset="1" stop-color="#4a3826"/></linearGradient>
@@ -41,14 +41,14 @@ const svgMarkup = () => `
   <filter id="fSh" x="-10%" y="-10%" width="130%" height="150%"><feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#000" flood-opacity=".55"/></filter>
   <filter id="fGl"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
 </defs>
-<rect width="1000" height="620" fill="url(#fBg)"/>
+<rect y="-100" width="1000" height="900" fill="url(#fBg)"/>
 <rect x="160" y="220" width="690" height="180" rx="8" fill="url(#fWood)" filter="url(#fSh)"/>
 <text x="170" y="214" fill="#8e979d" font-size="12">Blick von oben</text>
 <!-- Netzgerät -->
-<rect x="20" y="236" width="120" height="150" rx="8" fill="#2b3034" filter="url(#fSh)"/>
-<text x="32" y="256" fill="#c9c3ba" font-size="11">Netzgerät ~</text>
-<rect x="32" y="264" width="96" height="34" rx="4" fill="#160807"/><text id="fU0" x="122" y="289" fill="#ff5a3c" font-size="20" font-family="IBM Plex Mono, monospace" text-anchor="end"></text>
-<circle cx="56" cy="352" r="7" fill="#c4231b"/><circle cx="104" cy="352" r="7" fill="#151515" stroke="#555"/>
+<rect x="14" y="196" width="130" height="190" rx="8" fill="#2b3034" filter="url(#fSh)"/>
+<text x="26" y="216" fill="#c9c3ba" font-size="12">Netzgerät ~</text>
+<rect x="26" y="224" width="104" height="34" rx="4" fill="#160807"/><text id="fU0" x="124" y="249" fill="#ff5a3c" font-size="20" font-family="IBM Plex Mono, monospace" text-anchor="end"></text>
+<circle cx="122" cy="285" r="7" fill="#c4231b"/><circle cx="122" cy="335" r="7" fill="#151515" stroke="#777"/>
 <!-- Leitungen -->
 <g id="fWires" stroke-linecap="round" fill="none"></g>
 <g id="fT1"><rect x="190" y="250" width="100" height="120" rx="4" fill="#5d646a"/><rect x="198" y="258" width="84" height="104" fill="#3b4146"/>
@@ -215,9 +215,9 @@ export default {
         const heat = Math.min(1, r.Pline / 4), wc = `rgb(${Math.round(190 + 65 * heat)},${Math.round(160 - 90 * heat)},${Math.round(120 - 90 * heat)})`;
         const x1 = k ? 294 : 140, x2 = k ? 716 : 880;
         let w = '';
-        if (k) w += `<path d="M56 345 V300 H186" stroke="#c4231b" stroke-width="3"/><path d="M104 345 V320 H186" stroke="#222" stroke-width="3"/><path d="M294 300 C310 300 312 ${YA} 330 ${YA}" stroke="#c4231b" stroke-width="3"/><path d="M294 320 C310 320 312 ${YB} 330 ${YB}" stroke="#222" stroke-width="3"/>
-               <path d="M690 ${YA} C705 ${YA} 702 300 716 300" stroke="#c4231b" stroke-width="3"/><path d="M690 ${YB} C705 ${YB} 702 320 716 320" stroke="#222" stroke-width="3"/><path d="M824 300 H884" stroke="#c4231b" stroke-width="3"/><path d="M824 320 H926" stroke="#222" stroke-width="3"/>`;
-        else w += `<path d="M56 345 V${YA} H330" stroke="#c4231b" stroke-width="3"/><path d="M104 345 V${YB} H330" stroke="#222" stroke-width="3"/><path d="M690 ${YA} H884" stroke="#c4231b" stroke-width="3"/><path d="M690 ${YB} H926 V318" stroke="#222" stroke-width="3"/>`;
+        if (k) w += `<path d="M122 ${YA} C150 ${YA} 156 300 186 300" stroke="#c4231b" stroke-width="3"/><path d="M122 ${YB} C150 ${YB} 156 320 186 320" stroke="#4d555c" stroke-width="3"/><path d="M294 300 C310 300 312 ${YA} 330 ${YA}" stroke="#c4231b" stroke-width="3"/><path d="M294 320 C310 320 312 ${YB} 330 ${YB}" stroke="#4d555c" stroke-width="3"/>
+               <path d="M690 ${YA} C705 ${YA} 702 300 716 300" stroke="#c4231b" stroke-width="3"/><path d="M690 ${YB} C705 ${YB} 702 320 716 320" stroke="#4d555c" stroke-width="3"/><path d="M824 300 H884" stroke="#c4231b" stroke-width="3"/><path d="M824 320 H926" stroke="#4d555c" stroke-width="3"/>`;
+        else w += `<path d="M122 ${YA} H330" stroke="#c4231b" stroke-width="3"/><path d="M122 ${YB} H330" stroke="#4d555c" stroke-width="3"/><path d="M690 ${YA} H884" stroke="#c4231b" stroke-width="3"/><path d="M690 ${YB} H926 V318" stroke="#4d555c" stroke-width="3"/>`;
         w += `<path d="M330 ${YA} H690" stroke="${wc}" stroke-width="1.6"${heat > 0.3 ? ' filter="url(#fGl)"' : ''}/><path d="M330 ${YB} H690" stroke="${wc}" stroke-width="1.6"${heat > 0.3 ? ' filter="url(#fGl)"' : ''}/>`;
         q('fWires').innerHTML = w;
         q('fLineT').textContent = `Leitung: Konstantandraht, R_L = ${S.RL} Ω (hin und zurück)`;
@@ -237,7 +237,7 @@ export default {
         // Modell: Ladungsträger und Energiefluss
         q('fDots').setAttribute('opacity', model ? 1 : 0); q('fSankey').setAttribute('opacity', model ? 1 : 0);
         if (model) {
-          const paths = k ? [{ pts: [[56, 300], [186, 300]], I: r.Isrc }, { pts: [[330, YA], [690, YA]], I: r.IL }, { pts: [[824, 300], [884, 300]], I: r.Ilamp }] : [{ pts: [[56, YA], [330, YA]], I: r.IL }, { pts: [[330, YA], [690, YA]], I: r.IL }, { pts: [[690, YA], [884, YA]], I: r.IL }];
+          const paths = k ? [{ pts: [[122, 300], [186, 300]], I: r.Isrc }, { pts: [[330, YA], [690, YA]], I: r.IL }, { pts: [[824, 300], [884, 300]], I: r.Ilamp }] : [{ pts: [[122, YA], [330, YA]], I: r.IL }, { pts: [[330, YA], [690, YA]], I: r.IL }, { pts: [[690, YA], [884, YA]], I: r.IL }];
           const per = [12, 36, 12]; let di = 0;
           paths.forEach((pa, j) => { const [[ax, ay], [bx, by]] = pa.pts, L = Math.hypot(bx - ax, by - ay), sp = Math.min(260, pa.I * 220), gap = L / per[j];
             for (let i = 0; i < per[j]; i++) { const s = ((i * gap + t * sp) % L + L) % L; const d = dots[di++]; d.setAttribute('cx', (ax + (bx - ax) * s / L).toFixed(1)); d.setAttribute('cy', (ay + (by - ay) * s / L - 9).toFixed(1)); } });
@@ -264,31 +264,32 @@ export default {
     // ======================= Ansicht 3D =======================
     async function view3d(box, MM) {
       const { createLab, mats, cable, label, glowPool, powerSupply, makeDisplay } = await import('../js/lib/lab3d.js');
-      const lab = await createLab(box, { cam: [0.0, 0.78, 1.18], target: [0.0, 0.03, 0.06], table: [2.2, 1.4], bloom: [0.8, 0.5, 0.85], room: 0.65, minDist: 0.2, maxDist: 2.6, fov: 40 });
+      const G3 = await import('../js/lib/geraete.js');
+      const lab = await createLab(box, { cam: [0.05, 0.62, 1.22], target: [-0.02, 0.04, 0.07], table: [2.2, 1.4], bloom: [0.8, 0.5, 0.85], room: 0.65, minDist: 0.2, maxDist: 2.6, fov: 40 });
       const { THREE, scene, camera } = lab; const M = mats(THREE);
       box.insertAdjacentHTML('beforeend', '<div class="hint">Drehen: ziehen · Zoom: Mausrad</div>');
       const add = (geo, mat, x, y, z, parent = scene) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = !mat.transparent; parent.add(m); return m; };
-      add(new THREE.BoxGeometry(1.0, 0.02, 0.3), new THREE.MeshStandardMaterial({ color: 0x6b5139, roughness: 0.8 }), 0.05, 0.01, 0);
+      add(new THREE.BoxGeometry(1.0, 0.02, 0.3), new THREE.MeshStandardMaterial({ color: 0xa87c4c, roughness: 0.6 }), 0.05, 0.01, 0);
       const ps = powerSupply(THREE, { label: 'Netzgerät ~', displays: 1, knobs: 1, w: 0.22, h: 0.13, d: 0.2 }); ps.position.set(-0.62, 0, 0.0); ps.rotation.y = 0.5; scene.add(ps);
       // Trafos
-      const iron = new THREE.MeshStandardMaterial({ color: 0x5d646a, metalness: 0.6, roughness: 0.45 });
+      const iron = G3.bleche(THREE);
       function trafo(x) {
         const g = new THREE.Group(); g.position.set(x, 0.02, 0); scene.add(g);
         add(new THREE.BoxGeometry(0.12, 0.02, 0.05), iron, 0, 0.01, 0, g); add(new THREE.BoxGeometry(0.12, 0.02, 0.05), iron, 0, 0.13, 0, g);
-        for (const s of [-1, 1]) { add(new THREE.BoxGeometry(0.025, 0.12, 0.05), iron, s * 0.0475, 0.07, 0, g); const c = add(new THREE.CylinderGeometry(0.032, 0.032, 0.08, 24), M.copper, s * 0.0475, 0.07, 0, g); }
+        for (const s of [-1, 1]) { add(new THREE.BoxGeometry(0.025, 0.12, 0.05), iron, s * 0.0475, 0.07, 0, g); const c = G3.spule(THREE, { L: 0.088, r: 0.033, ri: 0.026, draht: 0.0022, flansch: 0.004, buchsen: false }); c.position.set(s * 0.0475, 0.07, 0); g.add(c); }
         return g;
       }
       const t1 = trafo(-0.33), t2 = trafo(0.43);
       // Isolatoren und Draht
-      const ins = new THREE.MeshStandardMaterial({ color: 0xefece4, roughness: 0.3 }), woodP = new THREE.MeshStandardMaterial({ color: 0x8a6a48, roughness: 0.8 });
+      const ins = new THREE.MeshStandardMaterial({ color: 0xefece4, roughness: 0.3 }), woodP = new THREE.MeshStandardMaterial({ color: 0x7d5732, roughness: 0.7 });
       const XL0 = -0.22, XL1 = 0.32, ZA = -0.05, ZB = 0.05, YW = 0.12;
       for (let i = 0; i < 6; i++) { const x = XL0 + i * (XL1 - XL0) / 5; for (const z of [ZA, ZB]) { add(new THREE.CylinderGeometry(0.005, 0.006, YW - 0.03, 10), woodP, x, 0.02 + (YW - 0.03) / 2, z); add(new THREE.CylinderGeometry(0.008, 0.008, 0.016, 12), ins, x, YW - 0.004, z); } }
       const wireMat = new THREE.MeshStandardMaterial({ color: 0xc8b48a, metalness: 0.8, roughness: 0.35, emissive: 0x000000 });
-      for (const z of [ZA, ZB]) { const w = add(new THREE.CylinderGeometry(0.0012, 0.0012, XL1 - XL0, 8), wireMat, (XL0 + XL1) / 2, YW + 0.005, z); w.rotation.z = Math.PI / 2; }
+      for (const z of [ZA, ZB]) { const w = add(new THREE.CylinderGeometry(0.0013, 0.0013, XL1 - XL0, 16), wireMat, (XL0 + XL1) / 2, YW + 0.005, z); w.rotation.z = Math.PI / 2; }
       // Lampe
       const LX = 0.54;
       add(new THREE.CylinderGeometry(0.012, 0.012, 0.03, 16), M.steel, LX, 0.035, 0);
-      const bulb = add(new THREE.SphereGeometry(0.022, 24, 16), new THREE.MeshBasicMaterial({ color: 0x555048, toneMapped: false, transparent: true, opacity: 0.92 }), LX, 0.07, 0);
+      const bulb = add(new THREE.SphereGeometry(0.0065, 24, 16), new THREE.MeshBasicMaterial({ color: 0x555048, toneMapped: false }), LX, 0.072, 0); add(new THREE.SphereGeometry(0.022, 48, 32), G3.glas(THREE, 0xffffff, 0.15), LX, 0.07, 0);
       const bl = new THREE.PointLight(0xffc870, 0, 0.8, 2); bl.position.set(LX, 0.08, 0); scene.add(bl);
       // Kabel (fest je Schaltung)
       const cables = new THREE.Group(); scene.add(cables);
@@ -296,13 +297,13 @@ export default {
         cables.clear(); const a = ps.socketWorld(0), b = ps.socketWorld(1), k = S.k;
         const V = (x, y, z) => new THREE.Vector3(x, y, z);
         if (k) {
-          cables.add(cable(THREE, a, V(-0.39, 0.06, 0.03), 0xc4231b, 0.05), cable(THREE, b, V(-0.39, 0.06, -0.03), 0x151515, 0.06));
-          cables.add(cable(THREE, V(-0.27, 0.06, ZA), V(XL0, YW, ZA), 0xc4231b, 0.02), cable(THREE, V(-0.27, 0.06, ZB), V(XL0, YW, ZB), 0x151515, 0.02));
-          cables.add(cable(THREE, V(XL1, YW, ZA), V(0.37, 0.06, ZA), 0xc4231b, 0.02), cable(THREE, V(XL1, YW, ZB), V(0.37, 0.06, ZB), 0x151515, 0.02));
-          cables.add(cable(THREE, V(0.49, 0.06, -0.02), V(LX, 0.03, -0.012), 0xc4231b, 0.02), cable(THREE, V(0.49, 0.06, 0.02), V(LX, 0.03, 0.012), 0x151515, 0.02));
+          cables.add(cable(THREE, a, V(-0.39, 0.06, 0.03), 0xc4231b, 0.05, 0.026), cable(THREE, b, V(-0.39, 0.06, -0.03), 0x151515, 0.06, 0.026));
+          cables.add(cable(THREE, V(-0.27, 0.06, ZA), V(XL0, YW, ZA), 0xc4231b, 0.02, 0.026), cable(THREE, V(-0.27, 0.06, ZB), V(XL0, YW, ZB), 0x151515, 0.02, 0.026));
+          cables.add(cable(THREE, V(XL1, YW, ZA), V(0.37, 0.06, ZA), 0xc4231b, 0.02, 0.026), cable(THREE, V(XL1, YW, ZB), V(0.37, 0.06, ZB), 0x151515, 0.02, 0.026));
+          cables.add(cable(THREE, V(0.49, 0.06, -0.02), V(LX, 0.03, -0.012), 0xc4231b, 0.02, 0.026), cable(THREE, V(0.49, 0.06, 0.02), V(LX, 0.03, 0.012), 0x151515, 0.02, 0.026));
         } else {
-          cables.add(cable(THREE, a, V(XL0, YW, ZA), 0xc4231b, 0.05), cable(THREE, b, V(XL0, YW, ZB), 0x151515, 0.06));
-          cables.add(cable(THREE, V(XL1, YW, ZA), V(LX, 0.03, -0.012), 0xc4231b, 0.04), cable(THREE, V(XL1, YW, ZB), V(LX, 0.03, 0.012), 0x151515, 0.04));
+          cables.add(cable(THREE, a, V(XL0, YW, ZA), 0xc4231b, 0.05, 0.026), cable(THREE, b, V(XL0, YW, ZB), 0x151515, 0.06, 0.026));
+          cables.add(cable(THREE, V(XL1, YW, ZA), V(LX, 0.03, -0.012), 0xc4231b, 0.04, 0.026), cable(THREE, V(XL1, YW, ZB), V(LX, 0.03, 0.012), 0x151515, 0.04, 0.026));
         }
         t1.visible = t2.visible = !!k;
       }
@@ -340,7 +341,7 @@ export default {
         for (const s of segs) { const A = new THREE.Vector3(...s.a), B = new THREE.Vector3(...s.b), L = A.distanceTo(B), sp = Math.min(0.25, s.I * 0.2);
           for (let j = 0; j < s.n; j++) { const u = ((j / s.n * L + t * sp) % L) / L; const sp3 = pool.items[i++]; sp3.visible = true; sp3.position.copy(A).lerp(B, u); } }
         for (; i < pool.items.length; i++) pool.items[i].visible = false;
-        tIn.d.draw(`P_ein ${fmt(p.Pin, 2)} W`); tLoss.d.draw(`Leitung −${fmt(p.Pv, 2)} W`); tOut.d.draw(`Lampe ${fmt(p.Pl, 2)} W`);
+        tIn.d.draw(`Netzgerät ${fmt(p.Pin, 2)} W`); tLoss.d.draw(`Leitung −${fmt(p.Pv, 2)} W`); tOut.d.draw(`Lampe ${fmt(p.Pl, 2)} W`);
         for (const x of [tIn, tLoss, tOut]) x.m.quaternion.copy(camera.quaternion);
       });
       return { destroy() { off(); lab.dispose(); } };

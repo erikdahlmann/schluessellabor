@@ -180,6 +180,7 @@ export default {
     const dUA = display('U_A', { red: true }), dIS = display('I (Spulen)', { red: true }), dB = display('B (Spulenmitte)'), dMark = display('Leuchtende Marke');
     const bTake = button('Messwert übernehmen', () => take(), 'btn small primary');
     gM.append(dUA, dIS, dB, dMark, el('div', { class: 'bar' }, bTake));
+    gT.append(button('Beispiel einstellen', () => { cHeat.set(true); S.heat = true; gT.led(true); sUA.set(250, true); sUW.set(-10, true); sIS.set(+(5.33e-5 / 0.045 / K_HH).toFixed(2), true); sRoom.set(10, true); S.dirty = true; }));
     controls.append(gT, gC, gR, gM);
 
     // ---------------- Messwerte ----------------
@@ -241,7 +242,7 @@ export default {
     // ---------------- Ansicht 3D ----------------
     async function view3d(box, MM) {
       const { createLab, mats, cable, powerSupply, socket, arrow, label, glassMaterial, glowPool } = await import('../js/lib/lab3d.js');
-      const lab = await createLab(box, { cam: [0.5, 0.36, 0.7], target: [0, 0.19, 0], table: [5, 2.6], bloom: [1.05, 0.5, 0.75], room: 0.3, minDist: 0.2, maxDist: 2.6, fov: 36 });
+      const lab = await createLab(box, { cam: [0.4, 0.38, 0.95], target: [0, 0.17, 0], table: [5, 2.6], bloom: [1.05, 0.5, 0.75], room: 0.3, minDist: 0.2, maxDist: 2.6, fov: 36 });
       const { THREE, scene } = lab; const M = mats(THREE);
       box.insertAdjacentHTML('beforeend', `<div class="hint">Drehen: ziehen · Zoom: Mausrad · Raum abdunkeln für eine gut sichtbare Leuchtspur</div>
         <div class="hud hud3d"><button class="btn small" data-v="total">Gesamt</button><button class="btn small" data-v="front">Frontal</button><button class="btn small" data-v="top">Von oben</button></div>`);
@@ -296,10 +297,10 @@ export default {
       scene.updateMatrixWorld(true);
       const wp = o => o.getWorldPosition(new THREE.Vector3());
       const cols = [0xd8b21c, 0xd8b21c, 0x151515, 0x1f4fb8, 0xc4231b];
-      tubeSockets.forEach((s, i) => scene.add(cable(THREE, psT.socketWorld(i), wp(s), cols[i], 0.04 + i * 0.012)));
-      scene.add(cable(THREE, psC.socketWorld(0), wp(coilSockets[2]), 0xc4231b, 0.02));
-      scene.add(cable(THREE, wp(coilSockets[3]), wp(coilSockets[0]), 0x151515, 0.01));
-      scene.add(cable(THREE, wp(coilSockets[1]), psC.socketWorld(1), 0x1f4fb8, 0.02));
+      tubeSockets.forEach((s, i) => scene.add(cable(THREE, psT.socketWorld(i), wp(s), cols[i], 0.04 + i * 0.012, 0.036)));
+      scene.add(cable(THREE, psC.socketWorld(0), wp(coilSockets[2]), 0xc4231b, 0.02, 0.036));
+      scene.add(cable(THREE, wp(coilSockets[3]), wp(coilSockets[0]), 0x151515, 0.01, 0.036));
+      scene.add(cable(THREE, wp(coilSockets[1]), psC.socketWorld(1), 0x1f4fb8, 0.02, 0.036));
       // Strahl
       const beamGroup = new THREE.Group(); tube.add(beamGroup);
       const beamMat = k => new THREE.ShaderMaterial({
@@ -339,7 +340,7 @@ export default {
       const hiE = glowPool(THREE, tubeModel, 1, 0xffffff, 0.014).items[0];
 
       // Kamera-Ansichten
-      const views = { total: [[0.5, 0.36, 0.7], [0, 0.19, 0]], front: [[0.0, YC + 0.01, 0.62], [0, YC, 0]], top: [[0.0, 0.85, 0.12], [0, YC, 0]] };
+      const views = { total: [[0.4, 0.38, 0.95], [0, 0.17, 0]], front: [[0.0, YC + 0.01, 0.62], [0, YC, 0]], top: [[0.0, 0.85, 0.12], [0, YC, 0]] };
       let camAnim = null;
       box.querySelector('.hud').addEventListener('click', e => {
         const b = e.target.closest('[data-v]'); if (!b) return; const [p, t] = views[b.dataset.v];
@@ -442,12 +443,12 @@ export default {
   <circle id="fsHi" r="6" fill="#fff" filter="url(#fsGlow)"/>
   <line id="fsR" stroke="#ece6dc" stroke-width="1.2" stroke-dasharray="4 4"/><text id="fsRt" fill="#ece6dc" font-size="13">r</text>
 </g>
-<text x="${CX}" y="34" fill="#8e979d" font-size="13" text-anchor="middle">Blick entlang der Spulenachse (vordere Spule, Kolben Ø 16 cm)</text>
+<text x="20" y="32" fill="#8e979d" font-size="13">Blick entlang der Spulenachse</text><text x="20" y="50" fill="#8e979d" font-size="12">vordere Spule, Kolben Ø 16 cm</text>
 <!-- Seitenansicht des Feldes -->
 <g id="fsSide" opacity="0" transform="translate(800 70)">
   <rect width="180" height="240" rx="10" fill="rgba(10,12,14,.85)" stroke="#323a42"/>
   <text x="12" y="20" fill="#c7c1b7" font-size="11.5">Feld der Spulen (seitlich)</text>
-  <g id="fsSideLines" fill="none" stroke="#7aa8ff" stroke-width="1" opacity=".75"></g>
+  <clipPath id="fsClip"><rect x="2" y="28" width="176" height="184"/></clipPath><g id="fsSideLines" clip-path="url(#fsClip)" fill="none" stroke="#7aa8ff" stroke-width="1" opacity=".75"></g>
   <g fill="#b8692f"><rect x="${90 - 0.075 * 380 - 5}" y="${130 - 0.15 * 380 - 6}" width="10" height="12" rx="2"/><rect x="${90 + 0.075 * 380 - 5}" y="${130 - 0.15 * 380 - 6}" width="10" height="12" rx="2"/><rect x="${90 - 0.075 * 380 - 5}" y="${130 + 0.15 * 380 - 6}" width="10" height="12" rx="2"/><rect x="${90 + 0.075 * 380 - 5}" y="${130 + 0.15 * 380 - 6}" width="10" height="12" rx="2"/></g>
   <circle cx="90" cy="130" r="${R_GLASS * 380}" fill="none" stroke="#9fb4c2" stroke-opacity=".5"/>
   <text x="12" y="228" fill="#8e979d" font-size="10.5">innen nahezu homogen</text>

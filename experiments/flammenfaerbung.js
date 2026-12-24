@@ -57,7 +57,7 @@ const svgMarkup = () => `
 <path id="fFlame" d="M196 380 C180 300 205 200 220 120 C235 200 260 300 244 380 Z" fill="url(#fFl)" filter="url(#fBlur)"/>
 <!-- Magnesiastäbchen -->
 <line x1="420" y1="250" x2="232" y2="330" stroke="#ddd" stroke-width="3"/><circle cx="232" cy="330" r="5" fill="#f4f1ea"/>
-<text x="300" y="300" fill="#8e979d" font-size="11">Magnesiastäbchen mit Salz</text>
+<text x="292" y="338" fill="#8e979d" font-size="12">Magnesiastäbchen mit Salz</text>
 <g id="fCob" opacity="0"><rect x="300" y="160" width="14" height="170" rx="3" fill="#2a3fd0" opacity=".75"/><text x="318" y="152" fill="#8fa2ff" font-size="11">Cobaltglas</text></g>
 <text id="fSaltT" x="220" y="600" fill="#ece6dc" font-size="14" text-anchor="middle"></text>
 <!-- Modell: Energieniveaus und Atome -->
@@ -221,27 +221,32 @@ ${KEYS.map(k => `<tr><td>${SALTS[k].el}</td><td>${SALTS[k].lines.filter(l => l[1
 
     // ======================= Ansicht 3D =======================
     async function view3d(box, MM) {
-      const { createLab, mats, glowPool } = await import('../js/lib/lab3d.js');
-      const lab = await createLab(box, { cam: [0.18, 0.3, 0.5], target: [0.02, 0.19, 0], table: [1.6, 1.2], bloom: [0.9, 0.5, 0.75], room: 0.2, minDist: 0.15, maxDist: 2, fov: 38 });
+      const { createLab, mats, glowPool } = await import('../js/lib/lab3d.js'), G3 = await import('../js/lib/geraete.js');
+      const lab = await createLab(box, { cam: [0.17, 0.27, 0.5], target: [0.0, 0.165, 0], table: [1.8, 1.2], bloom: [0.8, 0.5, 0.75], room: 0.2, minDist: 0.15, maxDist: 2, fov: 38 });
       const { THREE, scene } = lab; const M = mats(THREE);
       box.insertAdjacentHTML('beforeend', '<div class="hint">Drehen: ziehen · Zoom: Mausrad · Raum abgedunkelt</div>');
       const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = !mat.transparent; scene.add(m); return m; };
-      add(new THREE.CylinderGeometry(0.05, 0.055, 0.012, 32), M.housing, 0, 0.006, 0);
-      add(new THREE.CylinderGeometry(0.008, 0.008, 0.13, 20), M.steel, 0, 0.077, 0);
-      add(new THREE.CylinderGeometry(0.012, 0.012, 0.02, 20), M.brass, 0, 0.03, 0);
-      const flameMat = new THREE.MeshBasicMaterial({ color: 0x4a7cff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-      const flame = add(new THREE.SphereGeometry(1, 24, 16), flameMat, 0, 0.2, 0); flame.scale.set(0.018, 0.065, 0.018);
-      const inner = add(new THREE.ConeGeometry(0.007, 0.03, 20), new THREE.MeshBasicMaterial({ color: 0x4a7cff, transparent: true, opacity: 0.6, toneMapped: false }), 0, 0.157, 0);
+      scene.add(G3.brenner(THREE, 0.145));
+      const flame = G3.flamme(THREE, { h: 0.15, r: 0.019 }); flame.position.y = 0.144; scene.add(flame);
+      // Salzproben auf Uhrgläsern mit Schildern
+      const schale = new THREE.LatheGeometry([[0, 0.001], [0.012, 0.0014], [0.021, 0.004], [0.026, 0.008], [0.0265, 0.0086], [0.021, 0.0048], [0.012, 0.0022], [0, 0.0018]].map(([x, y]) => new THREE.Vector2(x, y)), 48), glasM = G3.glas(THREE, 0xe6f2f5, 0.3);
+      [['NaCl', 0xf4f2ec], ['LiCl', 0xf1efe9], ['KCl', 0xefeeea], ['SrCl₂', 0xf3f1ea], ['CaCl₂', 0xece9e0], ['BaCl₂', 0xf0eee6], ['CuCl₂', 0x3f9c8a]].forEach(([n, c], i) => {
+        const a = -0.95 + i * 0.32, x = Math.sin(a) * 0.27, z = -0.02 - Math.cos(a) * 0.17 + 0.02, g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+        g.add(new THREE.Mesh(schale, glasM)); const h = new THREE.Mesh(new THREE.SphereGeometry(0.014, 28, 12, 0, 6.2832, 0, 1.5), new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 })); h.scale.set(1, 0.42, 1); h.position.y = 0.002; g.add(h);
+        const s = G3.schrift(THREE, n, { w: 0.036, h: 0.012, farbe: '#222', bg: '#ece8dc' }); s.position.set(0, 0.007, 0.034); s.rotation.x = -0.9; g.add(s); });
       const fl = new THREE.PointLight(0xffaa44, 0.2, 0.8, 2); fl.position.set(0, 0.2, 0); scene.add(fl);
-      const rod = add(new THREE.CylinderGeometry(0.0015, 0.0015, 0.2, 8), new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.6 }), 0.09, 0.2, 0.0); rod.rotation.z = Math.PI / 2 - 0.35;
-      const cob = add(new THREE.BoxGeometry(0.004, 0.08, 0.06), new THREE.MeshStandardMaterial({ color: 0x2a3fd0, transparent: true, opacity: 0.6 }), 0.0, 0.19, 0.1); cob.rotation.y = Math.PI / 2;
-      const sp = add(new THREE.CylinderGeometry(0.008, 0.008, 0.1, 16), M.black, -0.08, 0.2, 0.2); sp.lookAt(0, 0.2, 0); sp.rotateX(Math.PI / 2);
+      const rod = new THREE.Group(); rod.position.set(0.09, 0.2, 0); rod.rotation.z = Math.PI / 2 - 0.35; scene.add(rod);
+      { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0015, 0.2, 16), new THREE.MeshStandardMaterial({ color: 0xe9e6de, roughness: 0.7 })), gr = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0065, 0.07, 28), new THREE.MeshStandardMaterial({ color: 0x9a6b3c, roughness: 0.55 })), sp0 = new THREE.Mesh(new THREE.SphereGeometry(0.0026, 20, 14), new THREE.MeshBasicMaterial({ color: 0xffb060, toneMapped: false })); gr.position.y = -0.12; sp0.position.y = 0.1; rod.add(st, gr, sp0); }
+      const cob = new THREE.Group(); cob.position.set(0.045, 0.19, 0.14); cob.rotation.y = 0.33; scene.add(cob);
+      { const r = G3.rahmen(THREE, 0.1, 0.08, 0.008, new THREE.MeshStandardMaterial({ color: 0x8a6238, roughness: 0.6 })); r.rotation.y = Math.PI / 2; const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 0.08), new THREE.MeshBasicMaterial({ color: 0x2338c8, transparent: true, opacity: 0.72, blending: THREE.MultiplyBlending, depthWrite: false, toneMapped: false })), gl2 = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 0.08), G3.glas(THREE, 0x2a3fd0, 0.14)), st = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.14, 20), M.steel); st.position.y = -0.12; gl2.position.z = 0.001; gl.renderOrder = 20; gl2.renderOrder = 21; cob.add(r, gl, gl2, st); }
+      const sp = add(new THREE.LatheGeometry([[0, -0.055], [0.007, -0.055], [0.0085, -0.052], [0.0085, -0.02], [0.0105, -0.018], [0.0105, 0.045], [0.0135, 0.047], [0.0135, 0.055], [0.006, 0.055], [0.006, 0.05], [0, 0.05]].map(([x, y]) => new THREE.Vector2(x, y)), 40), M.black, -0.13, 0.2, 0.12); sp.lookAt(0, 0.2, 0); sp.rotateX(-Math.PI / 2);
+      { const s = G3.stativ(THREE, 0.19); s.position.set(-0.13, 0, 0.12); scene.add(s); }
       const modelG = new THREE.Group(); scene.add(modelG); const pool = glowPool(THREE, modelG, 30, 0xffffff, 0.008); const ph = pool.items.map(() => ({ t: Math.random() * 2, d: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).normalize() }));
       let ver = -1;
       const off = lab.onFrame((dt, t) => {
         if (ver !== S.ver) { ver = S.ver; const [r, g, b, a] = flameColor(L()); const salt = S.sample !== 'none';
-          flameMat.color.setRGB(salt ? r : 0.29, salt ? g : 0.49, salt ? b : 1); flameMat.opacity = salt ? 0.45 + 0.4 * a : 0.3; fl.color.setRGB(salt ? r : 0.3, salt ? g : 0.5, salt ? b : 1); fl.intensity = salt ? 0.4 : 0.08; cob.visible = S.filter; rod.visible = salt; }
-        flame.scale.y = 0.065 * (1 + 0.05 * Math.sin(t * 17)); flame.scale.x = flame.scale.z = 0.018 * (1 + 0.06 * Math.sin(t * 23));
+          flame.set({ farbe: salt ? [r, g, b] : [0.3, 0.5, 0.95], anteil: salt ? 0.5 + 0.7 * a : 0.12 }); fl.color.setRGB(salt ? r : 0.3, salt ? g : 0.5, salt ? b : 1, THREE.SRGBColorSpace); cob.visible = S.filter; rod.visible = salt; }
+        flame.zeit(t); fl.intensity = (S.sample !== 'none' ? 0.13 : 0.03) * (1 + 0.1 * Math.sin(t * 17) + 0.07 * Math.sin(t * 31.3));
         modelG.visible = MM.model && S.sample !== 'none'; if (!modelG.visible) return;
         const ls = L().filter(l => l[3] !== 'g'); const pick = () => { let s = ls.reduce((a, l) => a + l[1], 0) * Math.random(); for (const l of ls) { s -= l[1]; if (s <= 0) return l[0]; } return ls[0][0]; };
         pool.items.forEach((s, i) => { const p = ph[i]; p.t += dt; if (p.t > 1.2) { p.t = 0; p.d.set(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).normalize(); const [r, g, b] = lamRGB(pick()); s.material.color.setRGB(r / 255, g / 255, b / 255); } s.visible = true; s.position.set(0, 0.2, 0).addScaledVector(p.d, p.t * 0.12); s.material.opacity = 1 - p.t / 1.2; });

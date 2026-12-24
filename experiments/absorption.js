@@ -220,21 +220,25 @@ export default {
       return { destroy() { cancelAnimationFrame(raf); } };
     }
     async function view3dA(box, MM) {
-      const { createLab, mats } = await import('../js/lib/lab3d.js');
-      const lab = await createLab(box, { cam: [0.05, 0.4, 1.0], target: [0.1, 0.16, 0], table: [1.8, 1.2], bloom: [0.8, 0.45, 0.8], room: 0.1, minDist: 0.2, maxDist: 2.5, fov: 38 });
+      const { createLab, mats } = await import('../js/lib/lab3d.js'), G3 = await import('../js/lib/geraete.js');
+      const lab = await createLab(box, { cam: [-0.12, 0.36, 0.84], target: [0.1, 0.16, 0], table: [1.8, 1.2], bloom: [0.8, 0.45, 0.8], room: 0.1, minDist: 0.2, maxDist: 2.5, fov: 38 });
       const { THREE, scene } = lab; const M = mats(THREE);
       box.insertAdjacentHTML('beforeend', '<div class="hint">Drehen: ziehen · Zoom: Mausrad · Raum abgedunkelt</div>');
       const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = !mat.transparent; scene.add(m); return m; };
-      const lampM = new THREE.MeshBasicMaterial({ color: 0xffd400, toneMapped: false }); add(new THREE.SphereGeometry(0.03, 24, 16), lampM, -0.3, 0.2, 0); add(new THREE.CylinderGeometry(0.01, 0.01, 0.17, 12), M.steel, -0.3, 0.085, 0);
+      const lampM = new THREE.MeshBasicMaterial({ color: 0xffd400, toneMapped: false }); add(new THREE.CylinderGeometry(0.009, 0.009, 0.05, 32), lampM, -0.3, 0.2, 0);
+      add(new THREE.CylinderGeometry(0.034, 0.034, 0.13, 56, 1, true, 2.05, 5.32), new THREE.MeshStandardMaterial({ color: 0x3a444c, roughness: 0.4, metalness: 0.4, side: THREE.DoubleSide }), -0.3, 0.2, 0).castShadow = false; for (const y of [0.133, 0.267]) add(new THREE.CylinderGeometry(0.037, 0.037, 0.01, 56), M.housing, -0.3, y, 0).castShadow = false;
+      { const s = G3.stativ(THREE, 0.13, { r: 0.05, stange: 0.007 }); s.position.x = -0.3; scene.add(s); const q = G3.schrift(THREE, 'Spektrallampe', { w: 0.05, h: 0.011 }); q.position.set(-0.3, 0.16, 0.0345); scene.add(q); }
       const light = new THREE.SpotLight(0xffd400, 1.1, 2, 0.32, 0.4, 1); light.position.set(-0.3, 0.2, 0); light.target.position.set(0.5, 0.2, 0); light.castShadow = true; light.shadow.camera.near = 0.05; light.shadow.camera.far = 2; light.shadow.mapSize.set(1024, 1024); scene.add(light, light.target);
-      add(new THREE.CylinderGeometry(0.008, 0.008, 0.12, 16), M.steel, 0.1, 0.07, 0); add(new THREE.CylinderGeometry(0.04, 0.045, 0.01, 24), M.housing, 0.1, 0.005, 0);
+      { const b = G3.brenner(THREE, 0.13); b.position.x = 0.1; b.rotation.y = 0.9; scene.add(b); }
+      const feuer = G3.flamme(THREE, { h: 0.15, r: 0.019 }); feuer.position.set(0.1, 0.129, 0); scene.add(feuer);
       const fM = new THREE.MeshStandardMaterial({ color: 0xffd400, emissive: 0xffd400, emissiveIntensity: 1.2, transparent: true, opacity: 0.8 });
-      const flame = add(new THREE.SphereGeometry(1, 20, 14), fM, 0.1, 0.19, 0); flame.scale.set(0.02, 0.06, 0.02); flame.castShadow = true;
-      const scr = add(new THREE.BoxGeometry(0.01, 0.3, 0.4), new THREE.MeshStandardMaterial({ color: 0x9a978f, roughness: 0.95 }), 0.5, 0.17, 0); scr.receiveShadow = true;
+      fM.colorWrite = false; fM.depthWrite = false; // nur der Schattenwerfer, sichtbar ist die räumliche Flamme
+      const flame = add(new THREE.LatheGeometry([[0, -1], [0.55, -1], [0.95, -0.72], [1, -0.4], [0.82, 0.1], [0.45, 0.62], [0.12, 0.95], [0, 1]].map(([x, y]) => new THREE.Vector2(x, y)), 40), fM, 0.1, 0.193, 0); flame.scale.set(0.02, 0.064, 0.02); flame.castShadow = true;
+      const scr = add(new THREE.BoxGeometry(0.01, 0.3, 0.4), new THREE.MeshStandardMaterial({ color: 0x9a978f, roughness: 0.95 }), 0.5, 0.19, 0); scr.receiveShadow = true; scene.add((() => { const s = G3.schirmplatte(THREE, 0.4, 0.3, 0.19); s.position.set(0.502, 0.19, 0); return s; })());
       const off = lab.onFrame((dt, t) => {
-        const lc = { na: 0xffd400, w: 0xfff1c8, hg: 0xcfe0ff }[S.lamp]; lampM.color.set(lc); light.color.set(lc);
-        const fc = S.flame === 'na' ? 0xffd400 : S.flame === 'li' ? 0xff3b4a : 0x4a7cff; fM.color.set(fc); fM.emissive.set(fc); fM.opacity = S.flame === 'none' ? 0.3 : 0.4 + 0.5 * S.c;
-        flame.castShadow = absA() > 0.2; flame.scale.y = 0.06 * (1 + 0.04 * Math.sin(t * 17));
+        const lc = { na: 0xffd400, w: 0xfff1c8, hg: 0xcfe0ff }[S.lamp]; lampM.color.set(lc); light.color.set(lc); light.shadow.radius = 0.7; feuer.zeit(t);
+        const fc = S.flame === 'na' ? 0xffd400 : S.flame === 'li' ? 0xff3b4a : 0x4a7cff; feuer.set({ farbe: S.flame === 'na' ? [1, 0.76, 0.1] : S.flame === 'li' ? [1, 0.08, 0.12] : [0.3, 0.5, 0.95], anteil: S.flame === 'none' ? 0.12 : 0.35 + 0.75 * S.c });
+        flame.castShadow = absA() > 0.2; flame.scale.y = 0.064 * (1 + 0.03 * Math.sin(t * 17));
       });
       return { destroy() { off(); lab.dispose(); } };
     }
@@ -265,7 +269,7 @@ export default {
       return { destroy() { cancelAnimationFrame(raf); } };
     }
     async function view3dB(box, MM) {
-      const { createLab, mats, cable, makeDisplay } = await import('../js/lib/lab3d.js');
+      const { createLab, mats, cable, powerSupply } = await import('../js/lib/lab3d.js'), G3 = await import('../js/lib/geraete.js');
       const lab = await createLab(box, { cam: [0.06, 0.24, 0.42], target: [0.06, 0.07, 0], table: [1.6, 1.2], bloom: [0.6, 0.4, 0.88], room: 0.55, minDist: 0.12, maxDist: 2, fov: 38 });
       const { THREE, scene } = lab; const M = mats(THREE);
       box.insertAdjacentHTML('beforeend', '<div class="hint">Drehen: ziehen · Zoom: Mausrad</div>');
@@ -276,10 +280,9 @@ export default {
       const tube = add(new THREE.CylinderGeometry(0.009, 0.009, 0.11, 24), M.steel, 0.02 + 0.055, Y, 0); tube.rotation.z = Math.PI / 2;
       add(new THREE.CylinderGeometry(0.003, 0.003, Y, 10), M.steel, 0.08, Y / 2, 0);
       const plate = add(new THREE.BoxGeometry(1, 0.05, 0.05), new THREE.MeshStandardMaterial({ color: 0x5d646a, roughness: 0.5, metalness: 0.4 }), -0.02, Y, 0);
-      const ctr = new THREE.Group(); ctr.position.set(0.25, 0, -0.12); ctr.rotation.y = -0.4; scene.add(ctr);
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.09, 0.12), M.housing); body.position.y = 0.045; ctr.add(body);
-      const dN3 = makeDisplay(THREE, 320, 96); const dm = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.033), new THREE.MeshBasicMaterial({ map: dN3.tex, toneMapped: false })); dm.position.set(-0.02, 0.06, 0.0605); ctr.add(dm);
-      scene.add(cable(THREE, new THREE.Vector3(0.13, Y, 0), new THREE.Vector3(0.2, 0.03, -0.06), 0x151515, 0.03));
+      const ctr = powerSupply(THREE, { w: 0.2, h: 0.1, d: 0.14, label: 'Zählgerät', displays: 1, knobs: 2, sockets: ['black'] }); ctr.position.set(0.24, 0, -0.12); ctr.rotation.y = -0.4; scene.add(ctr); const dN3 = ctr.displays[0]; scene.updateMatrixWorld(true);
+      { const s = G3.schrift(THREE, '☢', { w: 0.014, h: 0.014, farbe: '#111', bg: '#f2c81a', gr: 0.8 }); s.position.set(-0.06, 0.03, 0.004); scene.add(s); }
+      scene.add(cable(THREE, new THREE.Vector3(0.13, Y, 0), ctr.socketWorld(0), 0x151515, 0.03));
       const off = lab.onFrame(() => {
         const dm2 = S.d / 1000 * 1.5; plate.visible = S.d > 0; plate.scale.x = Math.max(0.0008, dm2); plate.material.color.set(S.mat === 'pb' ? 0x5d646a : S.mat === 'al' ? 0xb9c2c8 : 0xefe9dc); plate.position.x = -0.03 + dm2 / 2;
         src.visible = S.src !== 'none'; dN3.draw(String(S.N));

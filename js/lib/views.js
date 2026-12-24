@@ -12,6 +12,23 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* egal */ } }
 };
 
+// Großbild: Seite in den Vollbildmodus, Bühne und Bedienfeld füllen den Bildschirm.
+// Ohne Vollbild-Schnittstelle (iPhone) füllt der Versuch nur das Browserfenster.
+function grossbild(lab, btn) {
+  const root = document.documentElement, an = !lab.classList.contains('gross');
+  const setze = on => { lab.classList.toggle('gross', on); root.classList.toggle('gross-an', on); const b = lab.querySelector('.gross-btn') || btn; b.textContent = on ? 'Beenden' : 'Großbild'; b.setAttribute('aria-pressed', String(on)); window.dispatchEvent(new Event('resize')); };
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+  setze(an);
+  if (an) {
+    try { const r = (root.requestFullscreen || root.webkitRequestFullscreen)?.call(root); r?.catch?.(() => {}); } catch { /* nur Fenster füllen */ }
+    const ende = () => { setze(false); document.removeEventListener('fullscreenchange', fs); document.removeEventListener('webkitfullscreenchange', fs); document.removeEventListener('keydown', esc); window.removeEventListener('hashchange', raus); };
+    const raus = () => { ende(); if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen)?.call(document); };
+    const fs = () => { if (!fsEl()) ende(); }, esc = e => { if (e.key === 'Escape') raus(); };
+    document.addEventListener('fullscreenchange', fs); document.addEventListener('webkitfullscreenchange', fs); document.addEventListener('keydown', esc); window.addEventListener('hashchange', raus);
+    lab.grossEnde = raus;
+  } else lab.grossEnde?.();
+}
+
 export function viewHost(stage, { id, views, initial = '3d', model = false, modelInfo = '' }) {
   const kinds = Object.keys(views);
   const M = { model: store.get(`sl-${id}-model`) === '1' || (store.get(`sl-${id}-model`) == null && model), kind: null };
@@ -24,7 +41,13 @@ export function viewHost(stage, { id, views, initial = '3d', model = false, mode
   const segM = segmented({ value: M.model ? 'm' : 'r', options: [{ value: 'r', label: 'Realansicht' }, { value: 'm', label: 'Modell' }], onChange: v => setModel(v === 'm') });
   bar.append(segM);
   const tag = el('div', { class: 'modeltag', hidden: true }, 'Modellvorstellung', modelInfo ? el('span', {}, ' · ' + modelInfo) : null);
-  stage.append(bar, tag);
+  // Leiste über der Bühne, damit nichts vom Versuch verdeckt wird
+  let buehne = stage.closest('.buehne');
+  if (!buehne) { buehne = el('div', { class: 'buehne' }); stage.replaceWith(buehne); buehne.append(stage); }
+  buehne.querySelector(':scope > .skopf')?.remove();
+  const gross = el('button', { type: 'button', class: 'btn small gross-btn', 'aria-pressed': 'false', title: 'Versuch und Bedienfeld auf den ganzen Bildschirm (Esc beendet)' }, 'Großbild');
+  gross.addEventListener('click', () => grossbild(buehne.closest('.lab'), gross));
+  const kopf = el('div', { class: 'skopf' }, bar, tag, gross); buehne.prepend(kopf);
   let cur = null, token = 0;
 
   async function show(k) {

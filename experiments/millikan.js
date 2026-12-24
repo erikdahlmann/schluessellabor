@@ -48,7 +48,7 @@ const svgMarkup = () => `
   <text x="620" y="50" fill="#8e979d" font-size="13">Aufbau (Seitenansicht, nicht maßstäblich)</text>
   <rect x="640" y="96" width="260" height="14" rx="3" fill="url(#mBrass)"/><rect x="640" y="190" width="260" height="14" rx="3" fill="url(#mBrass)"/>
   <text id="mPlT" x="910" y="108" fill="#ece6dc" font-size="16" font-weight="700">+</text><text id="mPlB" x="910" y="202" fill="#ece6dc" font-size="16" font-weight="700">−</text>
-  <path d="M770 96 v-24 h-50" stroke="#c9c3ba" fill="none"/><ellipse cx="700" cy="72" rx="20" ry="14" fill="#6a2a20"/><text x="700" y="58" fill="#8e979d" font-size="11" text-anchor="middle">Zerstäuber</text>
+  <path d="M770 96 v-24 h-50" stroke="#c9c3ba" fill="none"/><ellipse cx="700" cy="72" rx="20" ry="14" fill="#6a2a20"/><text x="672" y="76" fill="#8e979d" font-size="11" text-anchor="end">Zerstäuber</text>
   <rect x="610" y="140" width="26" height="24" rx="4" fill="#3a3f44"/><path d="M636 146 L760 138 L760 166 L636 158z" fill="#ffd58a" opacity=".18"/><text x="602" y="182" fill="#8e979d" font-size="11">Lampe</text>
   <g fill="#ffd58a"><circle cx="745" cy="150" r="2"/><circle cx="768" cy="144" r="1.6"/><circle cx="790" cy="158" r="1.8"/><circle cx="812" cy="150" r="1.4"/></g>
   <rect x="842" y="140" width="70" height="20" rx="4" fill="#202428" stroke="#454c52"/><text x="877" y="176" fill="#8e979d" font-size="11" text-anchor="middle">Mikroskop</text>
@@ -241,7 +241,8 @@ export default {
     // ======================= Ansicht 3D =======================
     async function view3d(box, MM) {
       const { createLab, mats, cable, powerSupply, arrow, label, glassMaterial, glowPool } = await import('../js/lib/lab3d.js');
-      const lab = await createLab(box, { cam: [0.13, 0.18, 0.27], target: [0.0, 0.11, 0], table: [1.6, 1.2], bloom: [0.9, 0.45, 0.8], room: 0.25, minDist: 0.06, maxDist: 1.8, fov: 34 });
+      const G3 = await import('../js/lib/geraete.js');
+      const lab = await createLab(box, { cam: [0.15, 0.2, 0.33], target: [0.01, 0.092, 0], table: [1.6, 1.2], bloom: [0.9, 0.45, 0.8], room: 0.25, minDist: 0.06, maxDist: 1.8, fov: 34 });
       const { THREE, scene } = lab; const M = mats(THREE);
       box.insertAdjacentHTML('beforeend', '<div class="hint">Drehen: ziehen · Zoom: Mausrad · Gemessen wird im 2D-Aufbau (Mikroskopbild)</div>');
       const YC = 0.11, GAP = 0.012;                                         // Mitte des Spalts, Plattenabstand (vergrößert)
@@ -253,22 +254,23 @@ export default {
       const foot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.012, 0.16), M.housing); foot.position.y = 0.006;
       for (const m of [pTop, pBot, column, foot]) { m.castShadow = m.receiveShadow = true; scene.add(m); } scene.add(ring);
       // Zerstäuber
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.018, 24, 16), new THREE.MeshStandardMaterial({ color: 0x6a2a20, roughness: 0.6 })); bulb.position.set(-0.06, YC + 0.045, -0.03); bulb.scale.set(1, 0.8, 1); scene.add(bulb);
-      const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.002, 0.002, 0.07, 8), M.steel); nozzle.position.set(-0.03, YC + 0.035, -0.015); nozzle.rotation.z = Math.PI / 2.6; scene.add(nozzle);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.018, 48, 32), new THREE.MeshStandardMaterial({ color: 0x8c2f22, roughness: 0.55 })); bulb.position.set(-0.078, YC + 0.053, -0.039); bulb.scale.set(1.25, 0.9, 1); scene.add(bulb);
+      const zv = new THREE.Vector3(-0.062, YC + 0.046, -0.031), ze = new THREE.Vector3(-0.002, YC + 0.0205, -0.001); scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([zv, zv.clone().lerp(ze, 0.5).add(new THREE.Vector3(0, 0.004, 0)), ze]), 24, 0.0021, 14), M.brass));
+      { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.0065, 20), M.black); l.position.set(0, YC + GAP / 2 + 0.0065, 0); scene.add(l); }
       // Lampe mit Lichtkegel
-      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.04), M.housing); lamp.position.set(-0.11, YC, 0); scene.add(lamp);
+      const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.0165, 0.0165, 0.05, 48), new THREE.MeshStandardMaterial({ color: 0x46525c, roughness: 0.45, metalness: 0.4 })); lamp.rotation.z = Math.PI / 2; lamp.position.set(-0.115, YC, 0); scene.add(lamp); for (let i = 0; i < 5; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.0166, 0.0011, 10, 48), M.housing); r.rotation.y = Math.PI / 2; r.position.set(-0.134 + i * 0.006, YC, 0); scene.add(r); }
+      { const s = G3.stativ(THREE, YC - 0.012, { r: 0.025, stange: 0.004 }); s.position.set(-0.115, 0, 0); scene.add(s); const li = new THREE.Mesh(new THREE.CircleGeometry(0.0095, 32), new THREE.MeshBasicMaterial({ color: 0xffd9a0, toneMapped: false })); li.rotation.y = Math.PI / 2; li.position.set(-0.0898, YC, 0); scene.add(li); }
       const cone = new THREE.Mesh(new THREE.ConeGeometry(0.007, 0.08, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd58a, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
       cone.rotation.z = Math.PI / 2; cone.position.set(-0.045, YC, 0); scene.add(cone);
-      const lampLight = new THREE.PointLight(0xffd58a, 0.05, 0.3, 2); lampLight.position.set(-0.08, YC, 0); scene.add(lampLight);
+      const lampLight = new THREE.PointLight(0xffd58a, 0.006, 0.3, 2); lampLight.position.set(-0.066, YC, 0); scene.add(lampLight);
       // Mikroskop (schaut von vorn schräg in den Spalt)
       const mic = new THREE.Group(); mic.position.set(0.0, YC + 0.01, 0.075); mic.rotation.x = -0.15; scene.add(mic);
-      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.09, 24), M.black); tube.rotation.x = Math.PI / 2; mic.add(tube);
-      const ocu = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.02, 24), M.black); ocu.rotation.x = Math.PI / 2; ocu.position.z = 0.05; mic.add(ocu);
+      const tube = new THREE.Mesh(new THREE.LatheGeometry([[0, -0.036], [0.0045, -0.036], [0.0055, -0.034], [0.0055, -0.02], [0.0085, -0.017], [0.0085, 0.02], [0.0095, 0.022], [0.0095, 0.034], [0.0085, 0.036], [0.0085, 0.046], [0.0115, 0.049], [0.0115, 0.06], [0.0075, 0.062], [0.0075, 0.058], [0, 0.058]].map(([x, y]) => new THREE.Vector2(x, y)), 48), new THREE.MeshStandardMaterial({ color: 0x23282c, roughness: 0.35, metalness: 0.6 })); tube.rotation.x = Math.PI / 2; mic.add(tube); for (const z of [0.0275, -0.019]) { const r = new THREE.Mesh(new THREE.TorusGeometry(z > 0 ? 0.0096 : 0.0086, 0.0009, 8, 48), M.brass); r.position.z = z; mic.add(r); }
       const micStand = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, YC + 0.01, 12), M.steel); micStand.position.set(0, (YC + 0.01) / 2, 0.075); scene.add(micStand);
       // Netzgerät
       const psu = powerSupply(THREE, { w: 0.2, h: 0.11, d: 0.16, label: 'Netzgerät 0 … 600 V', displays: 1, knobs: 2, sockets: ['red', 'black'] });
-      psu.position.set(0.2, 0, -0.1); psu.rotation.y = -0.5; scene.add(psu); scene.updateMatrixWorld(true);
-      const tTop = pTop.position.clone().add(new THREE.Vector3(0.045, 0, 0)), tBot = pBot.position.clone().add(new THREE.Vector3(0.045, 0, 0));
+      psu.position.set(0.19, 0, -0.12); psu.scale.setScalar(0.72); psu.rotation.y = -0.5; scene.add(psu); scene.updateMatrixWorld(true);
+      const tTop = pTop.position.clone().add(new THREE.Vector3(0.036, 0, -0.028)), tBot = pBot.position.clone().add(new THREE.Vector3(0.042, 0, -0.016));
       scene.add(cable(THREE, psu.socketWorld(0), tTop, 0xc4231b, 0.05), cable(THREE, psu.socketWorld(1), tBot, 0x151515, 0.06));
       // Tröpfchen
       const P3 = d => new THREE.Vector3(d.x * 0.02, YC + d.y / VIEW * (GAP / 2 - 0.0015), (d.id - 0.5) * 0.01);

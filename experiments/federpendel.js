@@ -276,14 +276,12 @@ export default {
     // ---------------- Ansicht 3D ----------------
     async function view3d(box, MM) {
       const { createLab, mats, cable, powerSupply, arrow, label } = await import('../js/lib/lab3d.js');
-      const lab = await createLab(box, { cam: [0.62, 0.66, 0.92], target: [0.2, 0.52, 0], table: [6, 3], bloom: [0.3, 0.4, 0.97], room: 1, maxDist: 3 });
+      const G3 = await import('../js/lib/geraete.js');
+      const lab = await createLab(box, { cam: [0.68, 0.74, 1.52], target: [0.22, 0.51, 0], table: [6, 3], bloom: [0.3, 0.4, 0.97], room: 1, maxDist: 3, fov: 38 });
       const { THREE, scene } = lab; const M = mats(THREE);
       box.insertAdjacentHTML('beforeend', '<div class="hint">Drehen: ziehen · Zoom: Mausrad · Pendelkörper anfassen und nach unten ziehen</div>');
       const HX = 0.2;
-      const base = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.022, 0.17), new THREE.MeshStandardMaterial({ color: 0x2f4a6b, roughness: 0.5, metalness: 0.3 }));
-      base.position.set(0.02, 0.011, 0); base.castShadow = base.receiveShadow = true; scene.add(base);
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const f = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.004, 12), M.black); f.position.set(0.02 + sx * 0.11, 0.002, sz * 0.07); scene.add(f); }
-      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 1.0, 24), M.steel); rod.position.set(0, 0.52, 0); rod.castShadow = true; scene.add(rod);
+      scene.add(G3.stativ(THREE, 1.03, { r: 0.115, stange: 0.0065 }));
       const muff = new THREE.Group();
       muff.add(new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.05, 0.035), new THREE.MeshStandardMaterial({ color: 0x6b7075, metalness: 0.8, roughness: 0.35 })));
       for (const [x, z, ry] of [[0, 0.028, 0], [0.028, 0, Math.PI / 2]]) {
@@ -395,7 +393,7 @@ export default {
   <line id="fpV" stroke="#5fe0ff" stroke-width="3" marker-end="url(#fpA4)"/><text id="fpVt" fill="#5fe0ff" font-size="13" font-weight="600">v</text>
   <line id="fpY" stroke="#ece6dc" stroke-width="1.2"/><text id="fpYt" fill="#ece6dc" font-size="12">y</text>
 </g>
-<text x="24" y="34" fill="#8e979d" font-size="13">Seitenansicht (maßstäblich) · Pendelkörper mit der Maus ziehen</text>
+<text x="430" y="34" fill="#8e979d" font-size="13">Seitenansicht (maßstäblich) · Pendelkörper mit der Maus ziehen</text>
 </svg>`);
       const svg = box.querySelector('svg'); const q = id => svg.querySelector('#' + id);
       const toY = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()).y; };
@@ -427,7 +425,7 @@ export default {
           const FF = D * (s0() + S.y), FG = S.m * G, FR = FG - FF - DAMP[S.damp] * S.v;
           const line = (id, x, y1, y2) => { const l = q(id); l.setAttribute('x1', x); l.setAttribute('x2', x); l.setAttribute('y1', y1); l.setAttribute('y2', y2); };
           const xL = HXp - 46, xR = HXp + 46;
-          line('fpFF', xL, Yp(cy), Yp(cy) - FF * k); q('fpFFt').setAttribute('x', xL - 70); q('fpFFt').setAttribute('y', Yp(cy) - FF * k + 4);
+          line('fpFF', xL, Yp(cy), Yp(cy) - FF * k); q('fpFFt').setAttribute('x', xL - 57); q('fpFFt').setAttribute('y', Yp(cy) - FF * k + 4);
           line('fpFG', xL - 14, Yp(cy), Yp(cy) + FG * k); q('fpFGt').setAttribute('x', xL - 46); q('fpFGt').setAttribute('y', Yp(cy) + FG * k + 14);
           const showR = Math.abs(FR) > 0.01; q('fpFR').style.display = q('fpFRt').style.display = showR ? '' : 'none';
           line('fpFR', xR, Yp(cy), Yp(cy) + FR * k * 2); q('fpFRt').setAttribute('x', xR + 10); q('fpFRt').setAttribute('y', Yp(cy) + FR * k * 2 + 4);

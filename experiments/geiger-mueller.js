@@ -292,7 +292,8 @@ export default {
     // ======================= Ansicht 3D =======================
     async function view3d(box, MM) {
       const { createLab, mats, cable, makeDisplay, glassMaterial } = await import('../js/lib/lab3d.js');
-      const lab = await createLab(box, { cam: [0.08, 0.3, 0.55], target: [0.08, 0.08, 0], table: [1.6, 1.2], bloom: [0.7, 0.45, 0.86], room: 0.55, minDist: 0.15, maxDist: 2, fov: 38 });
+      const G3 = await import('../js/lib/geraete.js');
+      const lab = await createLab(box, { cam: [0.03, 0.24, 0.56], target: [0.1, 0.055, -0.03], table: [1.6, 1.2], bloom: [0.7, 0.45, 0.86], room: 0.55, minDist: 0.15, maxDist: 2, fov: 38 });
       const { THREE, scene } = lab; const M = mats(THREE);
       box.insertAdjacentHTML('beforeend', '<div class="hint">Drehen: ziehen · Zoom: Mausrad</div>');
       const add = (geo, mat, x, y, z, parent = scene) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = !mat.transparent; parent.add(m); return m; };
@@ -321,7 +322,7 @@ export default {
       const wire = add(new THREE.CylinderGeometry(0.0007, 0.0007, 0.11, 8), wireM, 0.062, YA, 0, tube); wire.rotation.z = Math.PI / 2;
       // Zählgerät
       const ctr = new THREE.Group(); ctr.position.set(0.3, 0, -0.18); ctr.rotation.y = -0.35; scene.add(ctr);
-      add(new THREE.BoxGeometry(0.22, 0.11, 0.16), M.housing, 0, 0.055, 0, ctr);
+      add(new THREE.BoxGeometry(0.22, 0.106, 0.16), new THREE.MeshStandardMaterial({ color: 0x46525c, roughness: 0.5, metalness: 0.15 }), 0, 0.057, 0, ctr); add(new THREE.BoxGeometry(0.21, 0.098, 0.003), M.front, 0, 0.057, 0.0787, ctr); { const t = G3.schrift(THREE, 'Zählgerät', { w: 0.06, h: 0.009 }); t.position.set(0.072, 0.096, 0.0806); ctr.add(t); for (const [x, s] of [[-0.065, 'Zeit'], [0.005, 'Zählrohrspannung']]) { const l = G3.schrift(THREE, s, { w: 0.05, h: 0.007 }); l.position.set(x, 0.028, 0.0806); ctr.add(l); } }
       const dN3 = makeDisplay(THREE, 320, 96), dT3 = makeDisplay(THREE, 256, 96), dU3 = makeDisplay(THREE, 256, 96);
       add(new THREE.PlaneGeometry(0.11, 0.033), new THREE.MeshBasicMaterial({ map: dN3.tex, toneMapped: false }), -0.04, 0.08, 0.0805, ctr);
       add(new THREE.PlaneGeometry(0.06, 0.022), new THREE.MeshBasicMaterial({ map: dT3.tex, toneMapped: false }), -0.065, 0.045, 0.0805, ctr);

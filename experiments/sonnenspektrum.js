@@ -70,16 +70,16 @@ const svgMarkup = () => `
   <rect x="620" y="530" width="340" height="80" rx="8" fill="#0a0c0e" stroke="#5a4b8a" opacity="0"/>
 </g>
 <g id="sSun" opacity="0">
-  <rect x="560" y="40" width="400" height="140" rx="8" fill="rgba(10,12,14,.95)" stroke="#5a4b8a"/>
-  <circle cx="630" cy="110" r="50" fill="#ffcf5a" filter="url(#sGl3)"/><circle cx="630" cy="110" r="62" fill="none" stroke="#ff9a5a" stroke-width="10" opacity=".35"/>
-  <text x="630" y="114" fill="#3a2a10" font-size="10" text-anchor="middle">Photosphäre</text>
-  <text x="630" y="186" fill="#ff9a5a" font-size="10" text-anchor="middle">kühlere Gashülle</text>
-  <g id="sPh"></g>
-  <text x="720" y="64" fill="#c7c1b7" font-size="11">Heiße Oberfläche: alle Farben (Kontinuum).</text>
-  <text x="720" y="82" fill="#c7c1b7" font-size="11">Atome der Gashülle absorbieren ihre Linien</text>
-  <text x="720" y="100" fill="#c7c1b7" font-size="11">und senden sie in alle Richtungen neu aus.</text>
-  <text x="720" y="118" fill="#c7c1b7" font-size="11">In Richtung Erde fehlt dieses Licht.</text>
-  <text x="720" y="140" fill="#86dcff" font-size="11">A, B, a: Sauerstoff der Erdatmosphäre</text>
+  <rect x="40" y="20" width="920" height="182" rx="8" fill="#0a0c0e" stroke="#5a4b8a"/>
+  <circle cx="140" cy="106" r="50" fill="#ffcf5a" filter="url(#sGl3)"/><circle cx="140" cy="106" r="62" fill="none" stroke="#ff9a5a" stroke-width="10" opacity=".35"/>
+  <text x="140" y="110" fill="#3a2a10" font-size="10" text-anchor="middle">Photosphäre</text>
+  <text x="140" y="192" fill="#ff9a5a" font-size="10" text-anchor="middle">kühlere Gashülle</text>
+  <text x="600" y="174" fill="#8e979d" font-size="11" text-anchor="end">Richtung Erde →</text><g id="sPh"></g>
+  <text x="640" y="64" fill="#c7c1b7" font-size="11">Heiße Oberfläche: alle Farben (Kontinuum).</text>
+  <text x="640" y="82" fill="#c7c1b7" font-size="11">Atome der Gashülle absorbieren ihre Linien</text>
+  <text x="640" y="100" fill="#c7c1b7" font-size="11">und senden sie in alle Richtungen neu aus.</text>
+  <text x="640" y="118" fill="#c7c1b7" font-size="11">In Richtung Erde fehlt dieses Licht.</text>
+  <text x="640" y="140" fill="#86dcff" font-size="11">A, B, a: Sauerstoff der Erdatmosphäre</text>
 </g>
 </svg>`;
 
@@ -195,15 +195,15 @@ ${FRAUN.slice().sort((a, b) => b[1] - a[1]).map(l => `<tr><td>${l[0]}</td><td>${
           q('sCmpT').textContent = S.cmp === 'none' ? '' : `Vergleich: ${LAMPS[S.cmp].name}`; q('sSrcT').textContent = { sun: 'Sonnenlicht über einen Spiegel', lamp: 'Glühlampe (2800 K)', na: 'Glühlampe, Natriumflamme im Strahl' }[S.src];
           q('sSrc').innerHTML = S.src === 'sun' ? '<circle cx="60" cy="128" r="16" fill="#ffd25a" filter="url(#sGl3)"/><line x1="72" y1="136" x2="170" y2="160" stroke="#fff6d8" stroke-width="3" opacity=".8"/><rect x="160" y="140" width="8" height="40" fill="#cfd4d8" transform="rotate(-30 164 160)"/><line x1="170" y1="160" x2="250" y2="160" stroke="#fff6d8" stroke-width="3" opacity=".8"/>'
             : `<circle cx="150" cy="160" r="16" fill="#ffd08a" filter="url(#sGl3)"/><line x1="166" y1="160" x2="250" y2="160" stroke="#fff0c8" stroke-width="3" opacity=".8"/>${S.src === 'na' ? '<path d="M210 176 C200 150 212 125 218 110 C224 125 236 150 226 176Z" fill="#ffd400" opacity=".75" filter="url(#sGl3)"/>' : ''}`;
-          let fan = ''; for (const nm of [420, 470, 520, 570, 620, 680, 740]) fan += `<line x1="506" y1="160" x2="900" y2="${70 + (nm - 420) / 320 * 100}" stroke="rgb(${lamRGB(nm).join(',')})" stroke-width="1.5"/>`; q('sFan').innerHTML = fan; }
+          let fan = ''; for (const nm of [420, 470, 520, 570, 620, 680, 740]) fan += `<line x1="506" y1="160" x2="900" y2="${128 - (nm - 420) / 320 * 60}" stroke="rgb(${lamRGB(nm).join(',')})" stroke-width="1.5"/>`; fan += '<line x1="506" y1="160" x2="900" y2="160" stroke="#fff6d8" stroke-width="2" opacity=".7"/>'; q('sFan').innerHTML = fan; }
         if (Math.abs(zx - S.x) > 1e-6) { zx = S.x; const lam = lamOfX(S.x); paint(zoom, Math.max(390, lam - 9.5), Math.min(780, lam + 9.5), S.src, 1.1); q('sZT').textContent = `${fmt(Math.max(390, lam - 9.5), 1)} nm … ${fmt(Math.min(780, lam + 9.5), 1)} nm`; }
         q('sMk').setAttribute('transform', `translate(${PX(S.x).toFixed(1)} 0)`);
         q('sMkT').textContent = `x = ${fmt(S.x * 1000, 1)} mm`; q('sMkT2').textContent = `λ = ${fmt(lamOfX(S.x), 1)} nm`;
         q('sLbl').setAttribute('opacity', model && S.src === 'sun' ? 1 : 0); q('sSun').setAttribute('opacity', model ? 1 : 0);
         if (model) {
           let h = ''; for (let i = 0; i < 10; i++) { const ph = (now * 0.6 + i / 10) % 1, absb = i % 3 === 0, nm = absb ? [656, 589, 486][i % 3 === 0 ? (i / 3) % 3 : 0] : 420 + i * 33, col = `rgb(${lamRGB(nm).join(',')})`;
-            if (absb && ph > 0.25) { const a = i * 1.7; h += `<circle cx="${(630 + 62 * Math.cos(0.3) + Math.cos(a) * (ph - 0.25) * 60).toFixed(1)}" cy="${(110 + Math.sin(a) * (ph - 0.25) * 60).toFixed(1)}" r="3" fill="${col}" opacity=".7"/>`; }
-            else h += `<circle cx="${(680 + ph * 260).toFixed(1)}" cy="${(110 + (i - 5) * 4).toFixed(1)}" r="3" fill="${col}"/>`; }
+            if (absb && ph > 0.25) { const a = i * 1.7; h += `<circle cx="${(140 + 62 * Math.cos(0.3) + Math.cos(a) * (ph - 0.25) * 60).toFixed(1)}" cy="${(106 + Math.sin(a) * (ph - 0.25) * 60).toFixed(1)}" r="3" fill="${col}" opacity=".7"/>`; }
+            else h += `<circle cx="${(190 + ph * 410).toFixed(1)}" cy="${(106 + (i - 5) * 4).toFixed(1)}" r="3" fill="${col}"/>`; }
           q('sPh').innerHTML = h;
         }
       }
@@ -213,33 +213,38 @@ ${FRAUN.slice().sort((a, b) => b[1] - a[1]).map(l => `<tr><td>${l[0]}</td><td>${
 
     // ======================= Ansicht 3D =======================
     async function view3d(box, MM) {
-      const { createLab, mats, label } = await import('../js/lib/lab3d.js');
-      const lab = await createLab(box, { cam: [-0.05, 0.5, 1.05], target: [0.0, 0.08, -0.15], table: [2.4, 1.6], bloom: [0.6, 0.45, 0.85], room: 0.12, minDist: 0.2, maxDist: 3, fov: 40 });
+      const { createLab, mats, label } = await import('../js/lib/lab3d.js'), G3 = await import('../js/lib/geraete.js');
+      const lab = await createLab(box, { cam: [-0.3, 0.4, 0.62], target: [0.12, 0.11, -0.12], table: [2.4, 1.5], bloom: [0.6, 0.45, 0.85], room: 0.12, minDist: 0.2, maxDist: 3, fov: 40 });
       const { THREE, scene } = lab; const M = mats(THREE);
       box.insertAdjacentHTML('beforeend', '<div class="hint">Drehen: ziehen · Zoom: Mausrad · Raum abgedunkelt</div>');
       const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = !mat.transparent; scene.add(m); return m; };
       const Y = 0.12;
-      add(new THREE.BoxGeometry(1.0, 0.02, 0.06), new THREE.MeshStandardMaterial({ color: 0x8a9095, metalness: 0.7, roughness: 0.4 }), -0.15, 0.01, 0);
+      { const b = G3.bank(THREE, 0.9); b.position.x = -0.3; scene.add(b); for (const [x, h] of [[-0.62, 0.07], [-0.45, 0.085], [-0.3, 0.08], [-0.06, 0.085]]) scene.add(G3.reiter(THREE, x, h)); }
       const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff3d0, transparent: true, opacity: 0.35, toneMapped: false, depthWrite: false });
       const inBeam = add(new THREE.CylinderGeometry(0.006, 0.006, 0.7, 12), beamMat, -0.6, Y + 0.25, 0); inBeam.rotation.z = Math.PI / 3.2;
       const mirror = add(new THREE.BoxGeometry(0.06, 0.08, 0.004), new THREE.MeshStandardMaterial({ color: 0xe6e8ea, metalness: 1, roughness: 0.05 }), -0.62, Y, 0); mirror.rotation.y = Math.PI / 2; mirror.rotation.x = -0.4;
+      { const r = G3.rahmen(THREE, 0.09, 0.07, 0.006); r.position.copy(mirror.position); r.rotation.z = 0; mirror.rotation.set(0, Math.PI / 2, 0); mirror.scale.x = 1.15; const k = new THREE.Group(); k.position.copy(mirror.position); scene.add(k); r.position.set(0, 0, 0); mirror.position.set(0.003, 0, 0); mirror.scale.y = 0.85; k.add(r, mirror); k.rotation.z = 0.5; scene.userData.spiegel = k; }
       const lampBulb = add(new THREE.SphereGeometry(0.02, 20, 14), new THREE.MeshBasicMaterial({ color: 0xffd08a, toneMapped: false }), -0.62, Y, 0);
-      const naFlame = add(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffd400, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, toneMapped: false }), -0.5, Y, 0); naFlame.scale.set(0.012, 0.04, 0.012);
+      const naFlame = new THREE.Group(); { const f = G3.flamme(THREE, { h: 0.1, r: 0.014 }); f.position.set(-0.53, 0.075, 0.0); f.set({ farbe: [1, 0.76, 0.1], anteil: 1 }); naFlame.add(f); naFlame.feuer = f; } scene.add(naFlame);
       const b2 = add(new THREE.CylinderGeometry(0.004, 0.004, 0.53, 10), beamMat, -0.32, Y, 0); b2.rotation.z = Math.PI / 2;
-      add(new THREE.BoxGeometry(0.004, 0.08, 0.08), M.black, -0.45, Y, 0);
-      const lens = add(new THREE.SphereGeometry(0.03, 24, 16), new THREE.MeshStandardMaterial({ color: 0x9fd0e0, transparent: true, opacity: 0.35, roughness: 0.05 }), -0.3, Y, 0); lens.scale.set(0.25, 1, 1);
-      add(new THREE.BoxGeometry(0.004, 0.06, 0.06), new THREE.MeshStandardMaterial({ color: 0xc7b6ff, transparent: true, opacity: 0.45 }), -0.06, Y, 0);
+      { const r = G3.rahmen(THREE, 0.075, 0.03, 0.006); r.position.set(-0.45, Y, 0); scene.add(r); for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.002, 0.034, 0.016), M.steel, -0.45, Y, s * 0.0084); }
+      { const l = G3.linse(THREE, 0.03); l.position.set(-0.3, Y, 0); scene.add(l); const r = G3.rahmen(THREE, 0.07, 0.036, 0.006); r.position.set(-0.06, Y, 0); scene.add(r); }
+      const git = add(new THREE.PlaneGeometry(0.036, 0.036), new THREE.MeshPhysicalMaterial({ color: 0xc7b6ff, transparent: true, opacity: 0.35, roughness: 0.08, iridescence: 1, iridescenceIOR: 1.8, side: THREE.DoubleSide, depthWrite: false }), -0.06, Y, 0); git.rotation.y = Math.PI / 2;
       // Schirm schräg in Richtung 1. Ordnung
       const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 64; const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-      const scr = add(new THREE.PlaneGeometry(X1 - X0, 0.06), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }), 0, Y, 0);
+      const scr = add(new THREE.PlaneGeometry(X1 - X0, 0.09), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }), 0, Y, 0);
       const D = 0.6, mid = (X0 + X1) / 2;             // verkürzter Abstand (Bild), Lage in Blickrichtung
       scr.position.set(-0.06 + D, Y, -mid * D / A); scr.rotation.y = 0;
-      const back = add(new THREE.PlaneGeometry(X1 - X0 + 0.04, 0.1), new THREE.MeshStandardMaterial({ color: 0xefece4 }), -0.06 + D + 0.002, Y, -mid * D / A); back.rotation.y = -Math.PI / 2; scr.rotation.y = -Math.PI / 2; scr.position.x -= 0.001;
+      scr.rotation.y = -Math.PI / 2; scr.position.x -= 0.001; { const s = G3.schirmplatte(THREE, X1 - X0 + 0.03, 0.12, Y); s.position.set(-0.06 + D + 0.004, Y, -mid * D / A); scene.add(s); }
       const fanG = new THREE.Group(); scene.add(fanG);
-      for (const nm of [420, 480, 540, 600, 660, 720]) { const z = -xOf(nm) * D / A; const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.06, Y, 0), new THREE.Vector3(-0.06 + D, Y, z)]); const [r, gg, b] = lamRGB(nm); fanG.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: new THREE.Color(r / 255, gg / 255, b / 255), transparent: true, opacity: 0.6, toneMapped: false }))); }
+      for (const nm of [420, 480, 540, 600, 660, 720]) { const z = -xOf(nm) * D / A; const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.06, Y, 0), new THREE.Vector3(-0.06 + D, Y, z)]); const [r, gg, b] = lamRGB(nm); fanG.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(-0.06, Y, 0), new THREE.Vector3(-0.06 + D, Y, z)), 1, 0.0009, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(r / 255, gg / 255, b / 255), transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }))); }
       const lbls = FRAUN.filter(l => !['D₁', 'b₁'].includes(l[0])).map(l => { const s = label(THREE, l[0] === 'D₂' ? 'D' : l[0] === 'b₂' ? 'b' : l[0], { color: '#c7b6ff', size: 0.014 }); s.position.set(-0.06 + D - 0.01, Y + 0.045, -xOf(l[1]) * D / A); scene.add(s); return s; });
       let ver = -1;
-      const off = lab.onFrame(() => {
+      // farbiger Lichtfächer vom Gitter zum Schirm (immer sichtbar)
+      const fp = [], fc = []; for (let nm = 400; nm < 700; nm += 6) { const [r, g, b] = lamRGB(nm + 3); fp.push(-0.06, Y, 0, -0.06 + D, Y, -xOf(nm) * D / A, -0.06 + D, Y, -xOf(nm + 6) * D / A); for (let k = 0; k < 3; k++) fc.push(r / 255, g / 255, b / 255); }
+      const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3)); fg.setAttribute('color', new THREE.Float32BufferAttribute(fc, 3)); scene.add(new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.13, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })));
+      const off = lab.onFrame((dt, t) => {
+        naFlame.feuer.zeit(t); scene.userData.spiegel.visible = S.src === 'sun';
         if (ver !== S.ver) { ver = S.ver; const g = cv.getContext('2d'); const tmp = document.createElement('canvas'); tmp.width = 1024; tmp.height = 64; paint(tmp, NM0, NM1, S.src); g.save(); g.translate(1024, 0); g.scale(-1, 1); g.drawImage(tmp, 0, 0); g.restore(); tex.needsUpdate = true;
           mirror.visible = inBeam.visible = S.src === 'sun'; lampBulb.visible = S.src !== 'sun'; naFlame.visible = S.src === 'na'; }
         fanG.visible = MM.model; for (const l of lbls) l.visible = MM.model && S.src === 'sun';

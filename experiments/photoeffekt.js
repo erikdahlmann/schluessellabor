@@ -69,7 +69,7 @@ const svgMarkup = () => `
 <!-- Leitungen -->
 <g fill="none" stroke-width="5" stroke-linecap="round" opacity=".95">
   <path d="M600 300 V360 H430 V420" stroke="#c4231b"/>
-  <path d="M700 300 V360 H780 V420" stroke="#151515"/>
+  <path d="M700 300 V360 H780 V420" stroke="#59626a"/>
   <path d="M470 470 H720" stroke="#1f4fb8"/>
 </g>
 <!-- Gegenspannungsquelle -->
@@ -179,6 +179,7 @@ export default {
     const bTake = button('U₀ übernehmen', () => take(), 'btn small primary');
     const bSweep = button('Kennlinie aufnehmen', () => startSweep());
     gR.append(dI, dF, el('div', { class: 'bar' }, bTake, bSweep));
+    gL.append(button('Beispiel einstellen', () => { cOn.set(true); S.on = true; gL.led(true); sU.set(0.2, true); }));
     controls.append(gL, gM, gU, gR);
 
     // ---------------- Messwerte ----------------
@@ -323,11 +324,12 @@ export default {
     // ---------------- Ansicht 3D ----------------
     async function view3d(box, MM) {
       const { createLab, mats, cable, powerSupply, socket, label, glassMaterial, glowPool } = await import('../js/lib/lab3d.js');
-      const lab = await createLab(box, { cam: [0.18, 0.42, 0.78], target: [-0.08, 0.14, 0], table: [3, 1.6], bloom: [0.9, 0.5, 0.82], room: 0.35, minDist: 0.15, maxDist: 2.4, fov: 34 });
+      const G3 = await import('../js/lib/geraete.js');
+      const lab = await createLab(box, { cam: [0.1, 0.36, 0.86], target: [-0.1, 0.1, 0.04], table: [2.6, 1.4], bloom: [0.9, 0.5, 0.82], room: 0.35, minDist: 0.15, maxDist: 2.4, fov: 34 });
       const { THREE, scene } = lab; const M = mats(THREE);
       box.insertAdjacentHTML('beforeend', '<div class="hint">Drehen: ziehen · Zoom: Mausrad · Raum abgedunkelt</div>');
       const YB = 0.15; // Höhe der optischen Achse
-      const stand = (x, h = YB - 0.02) => { const g = new THREE.Group(); const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.012, 32), M.housing); foot.position.y = 0.006; foot.castShadow = true; const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, h, 16), M.steel); rod.position.y = h / 2 + 0.01; g.add(foot, rod); g.position.x = x; scene.add(g); return g; };
+      const stand = (x, h = YB - 0.035) => { const g = G3.stativ(THREE, h); g.position.x = x; scene.add(g); return g; };
       // Lampe
       const lamp = new THREE.Group(); lamp.position.set(-0.46, YB, 0); scene.add(lamp);
       const house = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.15, 0.13), new THREE.MeshStandardMaterial({ color: 0x2c3135, roughness: 0.5, metalness: 0.4 })); house.castShadow = true; lamp.add(house);
@@ -339,8 +341,8 @@ export default {
       // Filter
       stand(-0.27);
       const filt = new THREE.Group(); filt.position.set(-0.27, YB, 0); scene.add(filt);
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.07, 0.07), M.black); filt.add(frame);
-      const glassF = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.05, 0.05), new THREE.MeshStandardMaterial({ color: 0x62e06e, emissive: 0x62e06e, emissiveIntensity: 0.3, transparent: true, opacity: 0.75, roughness: 0.1 })); filt.add(glassF);
+      const frame = G3.rahmen(THREE, 0.07, 0.05, 0.008); filt.add(frame);
+      const glassF = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.05, 0.05), new THREE.MeshPhysicalMaterial({ clearcoat: 1, color: 0x62e06e, emissive: 0x62e06e, emissiveIntensity: 0.12, transparent: true, opacity: 0.75, roughness: 0.1 })); filt.add(glassF);
       // Linse mit Irisblende
       stand(-0.17);
       const lens = new THREE.Group(); lens.position.set(-0.17, YB, 0); scene.add(lens);
@@ -366,9 +368,9 @@ export default {
       spot.rotation.y = Math.PI / 2; spot.position.set(0.06 + 0.036, YB, 0); scene.add(spot);
       // Geräte
       const src = powerSupply(THREE, { w: 0.2, h: 0.11, d: 0.17, label: 'Gegenspannung 0 … 3 V', displays: 1, knobs: 1, sockets: ['red', 'blue'] });
-      src.position.set(-0.08, 0, 0.3); src.rotation.y = 0.15; scene.add(src);
+      src.position.set(-0.17, 0, 0.21); src.rotation.y = 0.12; src.scale.setScalar(0.85); scene.add(src);
       const amp = powerSupply(THREE, { w: 0.22, h: 0.12, d: 0.17, label: 'Messverstärker', displays: 1, knobs: 1, sockets: ['blue', 'black'], color: 'light', dispColor: ['#b7ffd6', '#0b1410'] });
-      amp.position.set(0.3, 0, 0.22); amp.rotation.y = -0.45; scene.add(amp);
+      amp.position.set(0.27, 0, 0.06); amp.rotation.y = -0.4; scene.add(amp);
       scene.updateMatrixWorld(true);
       const wp = o => o.getWorldPosition(new THREE.Vector3());
       scene.add(cable(THREE, src.socketWorld(0), wp(sK), 0xc4231b, 0.02), cable(THREE, wp(sA), amp.socketWorld(1), 0x151515, 0.02), cable(THREE, src.socketWorld(1), amp.socketWorld(0), 0x1f4fb8, 0.03));
@@ -381,7 +383,7 @@ export default {
       const off = lab.onFrame(() => {
         const col = new THREE.Color(lineColor(S.line.id)), w = S.warm, model = MM.model;
         glassF.material.color.copy(col); glassF.material.emissive.copy(col);
-        bulb.material.color.setRGB(0.25 + 0.75 * w, 0.27 + 0.73 * w, 0.3 + 0.7 * w); lampLight.intensity = 1.5 * w;
+        bulb.material.color.setRGB(0.25 + 0.75 * w, 0.27 + 0.73 * w, 0.3 + 0.7 * w); lampLight.intensity = 0.09 * w;
         beamM1.opacity = 0.22 * w; beamM2.color.copy(col); beamM2.opacity = (0.08 + 0.18 * S.ap) * w * (model ? 0.45 : 1);
         spot.material.color.copy(col); spot.material.opacity = 0.5 * S.ap * w;
         iris.geometry.dispose(); iris.geometry = new THREE.RingGeometry(0.004 + 0.022 * S.ap, 0.031, 40);

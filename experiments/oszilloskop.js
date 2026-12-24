@@ -330,26 +330,24 @@ export default {
     // ======================= Ansicht 3D =======================
     async function view3d(box, MM) {
       const { createLab, mats, cable, powerSupply, glassMaterial, glowSprite } = await import('../js/lib/lab3d.js');
-      const lab = await createLab(box, { cam: [0.08, 0.36, 0.72], target: [0.02, 0.13, 0], table: [1.8, 1.2], bloom: [0.6, 0.4, 0.88], room: 0.55, minDist: 0.2, maxDist: 2.2, fov: 38 });
+      const G3 = await import('../js/lib/geraete.js');
+      const lab = await createLab(box, { cam: [0.1, 0.36, 0.86], target: [0.06, 0.12, 0.02], table: [1.8, 1.2], bloom: [0.6, 0.4, 0.88], room: 0.55, minDist: 0.2, maxDist: 2.2, fov: 38 });
       const { THREE, scene } = lab; const M = mats(THREE);
       box.insertAdjacentHTML('beforeend', '<div class="hint">Drehen: ziehen · Zoom: Mausrad · Cursor im 2D-Aufbau verschieben</div>');
       const osc = new THREE.Group(); osc.position.set(-0.08, 0, 0); scene.add(osc);
-      const hMat = new THREE.MeshStandardMaterial({ color: 0xc9cbc8, roughness: 0.5, metalness: 0.1, transparent: true, opacity: 1 });
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.2, 0.36), hMat); body.position.set(0, 0.1, -0.08); body.castShadow = true; osc.add(body);
-      const front = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.2, 0.005), new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.6 })); front.position.set(0, 0.1, 0.1025); osc.add(front);
       const sc = document.createElement('canvas'); sc.width = 400; sc.height = 320; const sg = sc.getContext('2d'); const tex = new THREE.CanvasTexture(sc); tex.colorSpace = THREE.SRGBColorSpace;
-      const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.12), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); scr.position.set(-0.07, 0.11, 0.106); osc.add(scr);
-      for (let i = 0; i < 8; i++) { const k = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.01, 0.012, 20), M.knob); k.rotation.x = Math.PI / 2; k.position.set(0.04 + (i % 4) * 0.034, 0.16 - Math.floor(i / 4) * 0.045, 0.11); osc.add(k); }
-      for (const [x, c] of [[0.06, 0x2f9e6a], [0.12, 0xd4a017]]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.012, 16), new THREE.MeshStandardMaterial({ color: c, metalness: 0.6, roughness: 0.3 })); b.rotation.x = Math.PI / 2; b.position.set(x, 0.035, 0.11); osc.add(b); }
+      const osz = G3.oszilloskop(THREE, tex, { w: 0.34, h: 0.2, d: 0.36, sw: 0.165, sh: 0.132 }); osz.position.z = -0.08; osc.add(osz); osc.updateMatrixWorld(true);
+      const huelle = []; let scr; osz.traverse(o => { if (!o.isMesh) return; o.material = o.material.clone(); if (o.material.map === tex) scr = o; else { huelle.push(o.material); o.material.userData = { op: o.material.opacity, tr: o.material.transparent, dw: o.material.depthWrite }; } });
+      const buchse = osz.bnc.map(b => b.getWorldPosition(new THREE.Vector3()));
       const gen = powerSupply(THREE, { label: 'Funktionsgenerator', displays: 2, knobs: 3, w: 0.24, h: 0.11, d: 0.2 }); gen.position.set(0.3, 0, -0.02); gen.rotation.y = -0.45; scene.add(gen);
       // Steckbrett mit R und C
-      const board = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.012, 0.1), new THREE.MeshStandardMaterial({ color: 0xe8e4da, roughness: 0.6 })); board.position.set(0.16, 0.006, 0.2); scene.add(board);
+      const board = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.012, 0.1), new THREE.MeshStandardMaterial({ color: 0xcfcabd, roughness: 0.6 })); board.position.set(0.16, 0.006, 0.2); scene.add(board);
       const res = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.03, 12), new THREE.MeshStandardMaterial({ color: 0xd8c7a0 })); res.rotation.z = Math.PI / 2; res.position.set(0.13, 0.018, 0.2); scene.add(res);
       const cap = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.016, 0.008), new THREE.MeshStandardMaterial({ color: 0xc4231b, roughness: 0.4 })); cap.position.set(0.19, 0.02, 0.2); scene.add(cap);
       const V = (x, y, z) => new THREE.Vector3(x, y, z);
-      scene.add(cable(THREE, gen.socketWorld(0), V(0.1, 0.014, 0.2), 0xc4231b, 0.03), cable(THREE, V(0.1, 0.014, 0.21), V(-0.02, 0.035, 0.11), 0x2f9e6a, 0.03), cable(THREE, V(0.16, 0.014, 0.2), V(0.04, 0.035, 0.11), 0xd4a017, 0.03));
+      scene.add(cable(THREE, gen.socketWorld(0), V(0.1, 0.014, 0.2), 0xc4231b, 0.03), cable(THREE, V(0.1, 0.014, 0.21), buchse[0], 0x2f9e6a, 0.03), cable(THREE, V(0.16, 0.014, 0.2), buchse[1], 0xd4a017, 0.03));
       // Modell: Röhre im Gehäuse
-      const tubeG = new THREE.Group(); tubeG.position.set(-0.07, 0.11, 0); osc.add(tubeG);
+      const tubeG = new THREE.Group(); tubeG.position.set(-0.0755, 0.112, 0); osc.add(tubeG);
       const glass = new THREE.MeshStandardMaterial({ color: 0x9fd0e0, transparent: true, opacity: 0.22, roughness: 0.1, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false });
       const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.16, 24, 1, true), glass); neck.rotation.x = Math.PI / 2; neck.position.z = -0.17; tubeG.add(neck);
       const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.018, 0.1, 32, 1, true), glass); cone.rotation.x = Math.PI / 2; cone.position.z = 0.04; tubeG.add(cone);
@@ -362,7 +360,7 @@ export default {
       let acc = 0;
       const off = lab.onFrame(dt => {
         gen.displays[0].draw(f() >= 1000 ? fmt(f() / 1000, 2) : fmt(f(), 0), f() >= 1000 ? 'kHz' : 'Hz'); gen.displays[1].draw(fmt(S.U, 1), 'V');
-        const model = MM.model; tubeG.visible = model; hMat.opacity = model ? 0.25 : 1; hMat.depthWrite = !model; front.visible = !model; scr.material.transparent = model; scr.material.opacity = model ? 0.75 : 1;
+        const model = MM.model; tubeG.visible = model; if (huelle.m !== model) { huelle.m = model; for (const h of huelle) { const u = h.userData; h.transparent = model || u.tr; h.opacity = u.op * (model ? 0.13 : 1); h.depthWrite = !model && u.dw; h.needsUpdate = true; } } scr.material.transparent = model; scr.material.opacity = model ? 0.75 : 1;
         acc += dt;
         if (acc > 0.04) {
           acc = 0; sg.fillStyle = '#06110c'; sg.fillRect(0, 0, 400, 320); sg.strokeStyle = '#173328'; sg.lineWidth = 1;

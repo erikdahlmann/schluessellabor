@@ -83,8 +83,8 @@ const svgMarkup = () => `
 <g id="dWaveG" opacity="0">
   <rect x="34" y="40" width="932" height="236" rx="8" fill="#0a0c0e" stroke="#5a4b8a"/>
   <foreignObject x="40" y="46" width="920" height="224"><canvas xmlns="http://www.w3.org/1999/xhtml" id="dWaveCv" width="460" height="112" style="width:100%;height:100%;display:block;image-rendering:auto"></canvas></foreignObject>
-  <text x="50" y="66" fill="#c7b6ff" font-size="12">Modell (Draufsicht, nicht maßstäblich): ebene Welle → Doppelspalt → zwei Elementarwellen</text>
-  <text x="50" y="262" fill="#8e979d" font-size="11">Gestrichelt: Wege von beiden Spalten zum Punkt von Marker 1 auf dem Schirm</text>
+  <text x="50" y="66" fill="#e2d8ff" font-size="13" paint-order="stroke" stroke="#0a0c0e" stroke-width="5" stroke-linejoin="round">Modell (Draufsicht, nicht maßstäblich): ebene Welle → Doppelspalt → zwei Elementarwellen</text>
+  <text x="50" y="262" fill="#ece6dc" font-size="12" paint-order="stroke" stroke="#0a0c0e" stroke-width="5" stroke-linejoin="round">Gestrichelt: Wege von beiden Spalten zum Punkt von Marker 1 auf dem Schirm</text>
 </g>
 <g id="dPhG" opacity="0">
   <rect x="780" y="140" width="176" height="128" rx="8" fill="rgba(10,12,14,.88)" stroke="#323a42"/>
@@ -347,31 +347,32 @@ export default {
     // ======================= Ansicht 3D =======================
     async function view3d(box, MM) {
       const { createLab, mats, label } = await import('../js/lib/lab3d.js');
-      const lab = await createLab(box, { cam: [1.3, 0.9, 2.1], target: [1.35, 0.15, 0], table: [5, 1.6], bloom: [1.0, 0.45, 0.8], room: 0.25, minDist: 0.2, maxDist: 5, fov: 36 });
+      const G3 = await import('../js/lib/geraete.js');
+      const lab = await createLab(box, { cam: [1.3, 0.9, 2.1], target: [1.35, 0.15, 0], table: [5.5, 1.3], mitte: [2.35, 0], anflug: false, bloom: [1.0, 0.45, 0.8], room: 0.25, minDist: 0.2, maxDist: 5, fov: 36 });
       const { THREE, scene } = lab; const M = mats(THREE);
       box.insertAdjacentHTML('beforeend', '<div class="hint">Drehen: ziehen · Zoom: Mausrad · Gemessen wird im 2D-Aufbau</div><div class="hud hud3d"><button class="btn small" data-v="total">Gesamt</button><button class="btn small" data-v="screen">Schirm</button><button class="btn small" data-v="slit">Spalt</button></div>');
       const YB = 0.16, XS = 0.25; // Strahlhöhe, Spaltposition
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(5.3, 0.03, 0.08), new THREE.MeshStandardMaterial({ color: 0x6c7378, metalness: 0.9, roughness: 0.35 })); rail.position.set(2.35, 0.015, 0); rail.castShadow = rail.receiveShadow = true; scene.add(rail);
-      const rider = (x, h) => { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.025, 0.1), M.housing); b.position.y = 0.042; const r = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, h, 16), M.steel); r.position.y = 0.055 + h / 2; g.add(b, r); g.position.x = x; scene.add(g); return g; };
+      const rail = G3.bank(THREE, 5.0); rail.position.set(2.35, 0, 0); scene.add(rail);
+      const rider = (x, h) => { const g = G3.reiter(THREE, x, 0.055 + h); scene.add(g); return g; };
       // Laser
       rider(0.0, YB - 0.075);
       const laser = new THREE.Group(); laser.position.set(0, YB, 0); scene.add(laser);
-      const lb = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.14, 32), new THREE.MeshStandardMaterial({ color: 0x2b3034, metalness: 0.6, roughness: 0.35 })); lb.rotation.z = Math.PI / 2; lb.castShadow = true; laser.add(lb);
-      const lt = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.01, 0.02, 24), M.steel); lt.rotation.z = Math.PI / 2; lt.position.x = 0.08; laser.add(lt);
+      laser.add(G3.laserkopf(THREE, 0.18));
       const ap = new THREE.Mesh(new THREE.CircleGeometry(0.003, 16), new THREE.MeshBasicMaterial({ color: 0xff2020, toneMapped: false })); ap.rotation.y = Math.PI / 2; ap.position.x = 0.0905; laser.add(ap);
       // Spalt
       rider(XS, YB - 0.075);
       const slit = new THREE.Group(); slit.position.set(XS, YB, 0); scene.add(slit);
-      slit.add(new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.07, 0.07), M.black));
-      const dia = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.05), new THREE.MeshStandardMaterial({ color: 0x0a0b0c, roughness: 0.4, metalness: 0.2 })); dia.rotation.y = -Math.PI / 2; dia.position.x = -0.0035; slit.add(dia);
+      slit.add(G3.rahmen(THREE, 0.075, 0.04, 0.006));
+      const dia = new THREE.Mesh(new THREE.PlaneGeometry(0.04, 0.04), new THREE.MeshPhysicalMaterial({ color: 0x0a0b0c, roughness: 0.12, clearcoat: 1, side: THREE.DoubleSide })); dia.rotation.y = -Math.PI / 2; slit.add(dia);
+      for (const z of [-0.0012, 0.0012]) { const l = new THREE.Mesh(new THREE.PlaneGeometry(0.0007, 0.014), new THREE.MeshBasicMaterial({ color: 0xffb0a0, toneMapped: false, side: THREE.DoubleSide })); l.rotation.y = -Math.PI / 2; l.position.set(-0.0006, 0, z); slit.add(l); }
+      { const t = G3.schrift(THREE, 'Doppelspalt', { w: 0.05, h: 0.009 }); t.rotation.y = -Math.PI / 2; t.position.set(-0.0036, 0.0285, 0); slit.add(t); }
       // Schirm mit Textur des Musters
       const screen = new THREE.Group(); scene.add(screen);
       const cvs = document.createElement('canvas'); cvs.width = 1024; cvs.height = 256; const sg = cvs.getContext('2d'); const sTex = new THREE.CanvasTexture(cvs); sTex.colorSpace = THREE.SRGBColorSpace;
       const scrMat = new THREE.MeshBasicMaterial({ map: sTex, toneMapped: false });
       const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.1), scrMat); scr.rotation.y = -Math.PI / 2; screen.add(scr);
-      const back = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.11, 0.41), new THREE.MeshStandardMaterial({ color: 0xd9d6cf, roughness: 0.9 })); back.position.x = 0.0045; screen.add(back);
-      const sRod = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, YB - 0.11, 16), M.steel); sRod.position.set(0.005, -(YB - 0.11) / 2 - 0.05, 0); screen.add(sRod);
-      const sFoot = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.025, 0.1), M.housing); sFoot.position.set(0.005, -YB + 0.042, 0); screen.add(sFoot);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.112, 0.412), new THREE.MeshStandardMaterial({ color: 0x24282b, roughness: 0.6 })); back.position.x = 0.0045; screen.add(back);
+      { const f = G3.reiter(THREE, 0, YB - 0.055); f.position.set(0.006, -YB, 0); screen.add(f); }
       // Strahl und Fächer
       const bm = new THREE.MeshBasicMaterial({ color: 0xff3030, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
       const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.0012, 0.0012, XS - 0.09, 8), bm); beam.rotation.z = Math.PI / 2; beam.position.set((XS + 0.09) / 2, YB, 0); scene.add(beam);
@@ -393,13 +394,13 @@ export default {
       const wave = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.32, 1, 1), waveMat); wave.rotation.x = -Math.PI / 2; scene.add(wave);
       const lW = label(THREE, 'Modell: Wellenberge zweier Elementarwellen (λ stark vergrößert)', { color: '#c7b6ff', size: 0.028 }); scene.add(lW);
       // Kamera
-      const camViews = () => ({ total: [[XS + S.a * 0.25, 0.42, 0.55 + 0.22 * S.a], [XS + S.a * 0.6, 0.13, 0]], screen: [[XS + S.a - 0.55, YB + 0.05, 0.0], [XS + S.a, YB, 0]], slit: [[XS - 0.25, YB + 0.18, 0.28], [XS + 0.15, YB, 0]] });
+      const camViews = () => ({ total: [[XS - 0.42, 0.46, 0.62 + 0.05 * S.a], [XS + 0.42 * S.a, 0.1, 0]], screen: [[XS + S.a - 0.55, YB + 0.05, 0.0], [XS + S.a, YB, 0]], slit: [[XS - 0.25, YB + 0.18, 0.28], [XS + 0.15, YB, 0]] });
       let camAnim = null;
       { const [p, t] = camViews().total; lab.camera.position.set(...p); lab.controls.target.set(...t); lab.controls.update(); }
       box.querySelector('.hud').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; const [p, t] = camViews()[b.dataset.v]; camAnim = { p0: lab.camera.position.clone(), t0: lab.controls.target.clone(), p1: new THREE.Vector3(...p), t1: new THREE.Vector3(...t), k: 0 }; });
       let ver = -1, dark = null, nHits = 0;
       function paintScreen(isDark) {
-        const [r, g, b] = rgb(); sg.fillStyle = '#d9d6cf'; sg.fillRect(0, 0, 1024, 256);
+        const [r, g, b] = rgb(); sg.fillStyle = '#4a4946'; sg.fillRect(0, 0, 1024, 256);
         if (isDark) { sg.fillStyle = '#1b1c1d'; sg.fillRect(0, 0, 1024, 256); return; }
         if (!S.on) return;
         for (let i = 0; i < 1024; i++) {

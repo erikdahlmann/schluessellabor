@@ -43,13 +43,14 @@ function drawLevels(c, W, H, L, events, t, hiNm) {
   c.fillText(L.id === 'x' ? 'Energieniveaus Lampe X' : `Energieniveaus ${R.short}`, 12, 16);
   // Ionisationsgrenze
   c.strokeStyle = '#4a545c'; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(left, yOf(Emax)); c.lineTo(right, yOf(Emax)); c.stroke(); c.setLineDash([]);
-  c.font = '11px "IBM Plex Sans", sans-serif'; c.fillStyle = '#8e979d'; c.fillText(R.id === 'h' ? 'E = 0 (Ionisation)' : `Ionisation ${R.ion.toFixed(2).replace('.', ',')} eV`, left + 4, yOf(Emax) - 9);
+  c.font = '11px "IBM Plex Sans", sans-serif'; c.fillStyle = '#8e979d'; c.textAlign = 'right'; c.fillText(R.id === 'h' ? 'E = 0 (Ionisation)' : `Ionisation ${R.ion.toFixed(2).replace('.', ',')} eV`, right, yOf(Emax) - 9); c.textAlign = 'left';
   if (brk) { c.strokeStyle = '#8e979d'; const yb = bot - 13; c.beginPath(); c.moveTo(left - 6, yb + 3); c.lineTo(left + 6, yb - 3); c.moveTo(left - 6, yb + 8); c.lineTo(left + 6, yb + 2); c.stroke(); }
-  const upCount = {};
+  const upCount = {}, yT = {}; let vor = -99; // Beschriftungen mit Mindestabstand
+  for (const l of [...R.levels].sort((a, b) => b.E - a.E)) vor = yT[l.id] = Math.max(yOf(l.E), vor + 11.5);
   for (const l of R.levels) {
     const y = yOf(l.E); c.strokeStyle = '#c7c1b7'; c.lineWidth = 2; c.beginPath(); c.moveTo(left, y); c.lineTo(right, y); c.stroke(); c.lineWidth = 1;
     c.fillStyle = '#c7c1b7'; c.textAlign = 'right'; c.font = '11px "IBM Plex Mono", monospace';
-    c.fillText(`${l.E.toFixed(2).replace('.', ',')} eV`, left - 6, y); c.textAlign = 'left'; c.fillStyle = '#8e979d'; c.fillText(l.name, right + 5, y); upCount[l.id] = 0;
+    c.fillText(`${l.E.toFixed(2).replace('.', ',')} eV`, left - 6, yT[l.id]); c.textAlign = 'left'; c.fillStyle = '#8e979d'; c.fillText(l.name, right + 5, yT[l.id]); upCount[l.id] = 0;
   }
   // Übergänge als Pfeile
   const n = R.lines.length, xs = R.lines.map((_, i) => left + 30 + i * (right - left - 60) / Math.max(1, n - 1));
@@ -319,30 +320,30 @@ ${LAMPS.map(L => `<tr><td>${L.name}</td><td>${L.lines.map(l => String(l.nm).repl
     // ======================= Ansicht 3D =======================
     async function view3d(box, MM) {
       const { createLab, mats, label, glowPool } = await import('../js/lib/lab3d.js');
-      const lab = await createLab(box, { cam: [-0.45, 0.55, 0.95], target: [0.25, 0.14, 0], table: [2.4, 2], bloom: [1.0, 0.5, 0.75], room: 0.15, minDist: 0.2, maxDist: 3.5, fov: 40 });
+      const G3 = await import('../js/lib/geraete.js');
+      const lab = await createLab(box, { cam: [-0.42, 0.5, 0.86], target: [0.14, 0.12, 0.02], table: [2.4, 1.9], mitte: [0.25, 0], bloom: [1.0, 0.5, 0.75], room: 0.15, minDist: 0.2, maxDist: 3.5, fov: 40 });
       const { THREE, scene } = lab; const M = mats(THREE);
       box.insertAdjacentHTML('beforeend', '<div class="hint">Drehen: ziehen · Zoom: Mausrad · Gemessen wird im 2D-Aufbau</div>');
       const YB = 0.16, XG = 0.0, SW = 1.6;
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.03, 0.08), new THREE.MeshStandardMaterial({ color: 0x6c7378, metalness: 0.9, roughness: 0.35 })); rail.position.set(0.25, 0.015, 0); rail.castShadow = rail.receiveShadow = true; scene.add(rail);
-      const rider = (x, h) => { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.025, 0.1), M.housing); b.position.y = 0.042; const r = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, h, 16), M.steel); r.position.y = 0.055 + h / 2; g.add(b, r); g.position.x = x; scene.add(g); return g; };
+      const rail = G3.bank(THREE, 1.5); rail.position.set(0.3, 0, 0); scene.add(rail);
+      const rider = (x, h) => { const g = G3.reiter(THREE, x, 0.055 + h); scene.add(g); return g; };
       // Lampengehäuse mit leuchtender Röhre
       const lampG = new THREE.Group(); lampG.position.set(-0.33, 0, 0); scene.add(lampG);
-      const housing = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.24, 0.1), M.housing); housing.position.y = 0.12; housing.castShadow = true; lampG.add(housing);
+      const housing = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.22, 0.1), new THREE.MeshStandardMaterial({ color: 0x46525c, roughness: 0.45, metalness: 0.3 })); housing.position.y = 0.145; lampG.add(housing); lampG.position.z = 0; { for (let i = 0; i < 7; i++) { const v = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.0025, 0.002), M.black); v.position.set(0, 0.2 + i * 0.007, 0.0505); lampG.add(v); } const t = G3.schrift(THREE, 'Spektrallampe', { w: 0.08, h: 0.014 }); t.position.set(0, 0.07, 0.0508); lampG.add(t); const k = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.036, 0.014, 40), M.black); k.position.y = 0.262; lampG.add(k); }
       const winMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
       const tubeM = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.12, 20), winMat); tubeM.position.set(0.051, YB, 0); lampG.add(tubeM);
       const slotBack = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.14), new THREE.MeshBasicMaterial({ color: 0x050505 })); slotBack.rotation.y = Math.PI / 2; slotBack.position.set(0.0505, YB, 0); lampG.add(slotBack);
       const lampLight = new THREE.PointLight(0xffffff, 0.15, 0.6, 2); lampLight.position.set(0.09, YB, 0); lampG.add(lampLight);
       // Spalt, Linse, Gitter
-      rider(-0.24, YB - 0.075); const slit = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.07, 0.06), M.black); slit.position.set(-0.24, YB, 0); scene.add(slit);
-      rider(-0.13, YB - 0.075); const lens = new THREE.Mesh(new THREE.SphereGeometry(0.03, 32, 16), new THREE.MeshPhysicalMaterial({ color: 0xdfefff, roughness: 0.05, transmission: 0.9, thickness: 0.01, transparent: true, opacity: 0.5 })); lens.scale.set(0.18, 1, 1); lens.position.set(-0.13, YB, 0); scene.add(lens);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.031, 0.003, 8, 40), M.black); ring.rotation.y = Math.PI / 2; ring.position.copy(lens.position); scene.add(ring);
-      rider(XG, YB - 0.075); const holder = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.07, 0.07), M.black); holder.position.set(XG, YB, 0); scene.add(holder);
+      rider(-0.24, YB - 0.075); const slit = G3.rahmen(THREE, 0.07, 0.028, 0.006); slit.position.set(-0.24, YB, 0); scene.add(slit); for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.0016, 0.032, 0.0155), M.steel); b.position.set(-0.24, YB, s * 0.0083); scene.add(b); }
+      rider(-0.13, YB - 0.075); const lens = G3.linse(THREE, 0.03); lens.position.set(-0.13, YB, 0); scene.add(lens);
+      rider(XG, YB - 0.075); const holder = G3.rahmen(THREE, 0.07, 0.036, 0.006); holder.position.set(XG, YB, 0); scene.add(holder); { const g = new THREE.Mesh(new THREE.PlaneGeometry(0.036, 0.036), new THREE.MeshPhysicalMaterial({ color: 0xcfd6ff, roughness: 0.1, transparent: true, opacity: 0.4, iridescence: 1, iridescenceIOR: 1.9, side: THREE.DoubleSide, depthWrite: false })); g.rotation.y = Math.PI / 2; holder.add(g); }
       // Schirm
       const screen = new THREE.Group(); scene.add(screen);
       const cvs = document.createElement('canvas'); cvs.width = 2048; cvs.height = 128; const sg = cvs.getContext('2d'); const sTex = new THREE.CanvasTexture(cvs); sTex.colorSpace = THREE.SRGBColorSpace;
       const scr = new THREE.Mesh(new THREE.PlaneGeometry(SW, 0.14), new THREE.MeshBasicMaterial({ map: sTex, toneMapped: false })); scr.rotation.y = -Math.PI / 2; screen.add(scr);
-      const back = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.16, SW + 0.02), new THREE.MeshStandardMaterial({ color: 0x77746f, roughness: 0.9 })); back.position.x = 0.006; screen.add(back);
-      for (const z of [-0.65, 0.65]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, YB - 0.08, 12), M.steel); r.position.set(0.006, -(YB - 0.08) / 2 - 0.08, z); screen.add(r); const f = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 0.12), M.housing); f.position.set(0.006, -YB + 0.01, z); screen.add(f); }
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.16, SW + 0.02), new THREE.MeshStandardMaterial({ color: 0x33373a, roughness: 0.6 })); back.position.x = 0.006; screen.add(back);
+      for (const z of [-0.65, 0.65]) { const f = G3.stativ(THREE, YB - 0.06, { r: 0.05, stange: 0.007 }); f.position.set(0.012, -YB, z); screen.add(f); }
       // Strahlen
       const rayMat = () => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
       const beamIn = new THREE.Mesh(new THREE.CylinderGeometry(0.0016, 0.0016, 1, 8), rayMat()); beamIn.material.opacity = 0.3; scene.add(beamIn);

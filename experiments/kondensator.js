@@ -403,7 +403,8 @@ export default {
 
     async function view3d(box, MM) {
       const { createLab, mats, cable, powerSupply, socket, label, glowPool, makeDisplay } = await import('../js/lib/lab3d.js');
-      const lab = await createLab(box, { cam: [0.03, 0.3, 0.4], target: [0.02, 0.04, 0], table: [3, 1.6], bloom: [0.35, 0.35, 0.985], room: 0.5, minDist: 0.15, maxDist: 2 });
+      const G3 = await import('../js/lib/geraete.js');
+      const lab = await createLab(box, { cam: [0.02, 0.46, 0.8], target: [0.01, 0.045, 0.01], table: [3, 1.6], bloom: [0.35, 0.35, 0.985], room: 0.5, minDist: 0.15, maxDist: 2 });
       const { THREE, scene } = lab; const M = mats(THREE);
       box.insertAdjacentHTML('beforeend', '<div class="hint">Drehen: ziehen · Zoom: Mausrad · Umschalter auf der Platte anklicken</div>');
       // Rastersteckplatte

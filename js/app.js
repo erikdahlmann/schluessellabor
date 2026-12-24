@@ -1,6 +1,7 @@
 // ============================================================================
 //  app.js – Startseite, Routing (#<experiment-id>) und Versuchs-Rahmen
 // ============================================================================
+import { tiefstellen } from './lib/tief.js';
 import { FIELDS, EXPERIMENTS, byId, fieldOf } from './registry.js';
 import { icon } from './lib/icons.js';
 import { startHero } from './lib/hero.js';
@@ -10,6 +11,7 @@ import { csvTools } from './lib/csv.js';
 import * as fit from './lib/fit.js';
 
 const app = document.getElementById('app');
+tiefstellen(document.body); // U_A, P_ein … überall als echte Indizes
 let cleanup = null;
 const ready = EXPERIMENTS.filter(e => e.status === 'bereit');
 // Bild-URL absolut machen: url() in einer CSS-Variablen wird sonst relativ zur CSS-Datei aufgelöst
