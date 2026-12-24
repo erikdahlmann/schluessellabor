@@ -280,3 +280,4 @@ html.gross-an{overflow:hidden}
 @media (min-width:641px){.skopf{flex-wrap:nowrap}.skopf .vbar{flex:none;flex-wrap:nowrap}.skopf .modeltag{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.skopf .gross-btn{flex:none}}
 .toast{box-sizing:border-box;width:max-content;max-width:calc(100vw - 32px)}
 .dig{flex-wrap:wrap}.dig b{white-space:normal;margin-left:auto;text-align:right;min-width:0;overflow-wrap:anywhere}
+footer.erik-recht{opacity:1}
