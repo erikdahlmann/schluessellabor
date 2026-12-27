@@ -173,10 +173,11 @@ export function bildaufbau(THREE, renderer, UnrealBloomPass, [staerke, radius, s
   const TIEFE = 'uniform sampler2D tz; uniform vec2 nf; float ab(vec2 u){ float z=texture2D(tz,u).x; return nf.x*nf.y/(nf.y-z*(nf.y-nf.x)); }';
   const nf = { value: new THREE.Vector2() }, tz = { value: haupt.depthTexture };
   const mAO = M({ tz, nf, k: { value: new THREE.Vector2() }, px: { value: new THREE.Vector2() } }, TIEFE + `
-    uniform vec2 k,px; varying vec2 v;
-    vec3 ort(vec2 u){ float d=ab(u); return vec3((u*2.-1.)*k*d,-d); }
+    uniform vec2 k,px;
+    // immer die Mitte eines Bildpunkts nehmen: Tiefe und Ort passen sonst nicht zusammen, und auf flachen Flächen entstehen dunkle Streifen
+    vec3 ort(vec2 u){ u=(floor(clamp(u,vec2(0.),1.-px*.5)/px)+.5)*px; float d=ab(u); return vec3((u*2.-1.)*k*d,-d); }
     float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
-    void main(){ vec3 p=ort(v); float d=-p.z; if(d>3.2){ gl_FragColor=vec4(1.); return; }
+    void main(){ vec2 v=(floor(gl_FragCoord.xy)*2.+.5)*px; vec3 p=ort(v); float d=-p.z; if(d>3.2){ gl_FragColor=vec4(1.); return; }
       vec3 r=ort(v+vec2(px.x,0.)),l=ort(v-vec2(px.x,0.)),o=ort(v+vec2(0.,px.y)),w=ort(v-vec2(0.,px.y));
       vec3 dx=abs(r.z-p.z)<abs(p.z-l.z)?r-p:p-l, dy=abs(o.z-p.z)<abs(p.z-w.z)?o-p:p-w; vec3 n=normalize(cross(dx,dy));
       float R=clamp(d*.075,.012,.09), a=ign(gl_FragCoord.xy)*6.2831853, s=0.; vec2 q=R/(d*k)*.5;
