@@ -5,7 +5,7 @@
 //  M.model in jedem Bild. Die Physik läuft im Versuch selbst weiter, egal welche
 //  Ansicht gerade zu sehen ist.
 // ============================================================================
-import { el, segmented } from './ui.js';
+import { el, segmented, toast } from './ui.js';
 
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -47,7 +47,9 @@ export function viewHost(stage, { id, views, initial = '3d', model = false, mode
   buehne.querySelector(':scope > .skopf')?.remove();
   const gross = el('button', { type: 'button', class: 'btn small gross-btn', 'aria-pressed': 'false', title: 'Versuch und Bedienfeld auf den ganzen Bildschirm (Esc beendet)' }, 'Großbild');
   gross.addEventListener('click', () => grossbild(buehne.closest('.lab'), gross));
-  const kopf = el('div', { class: 'skopf' }, bar, tag, gross); buehne.prepend(kopf);
+  const foto = el('button', { type: 'button', class: 'btn small foto-btn', title: 'Diese Ansicht als Bild speichern' }, 'Foto');
+  foto.addEventListener('click', async () => { foto.disabled = true; try { const f = await import('./foto.js'); await f.speichern(await f.buehnenFoto(stage), `schluessellabor_${id}_${M.kind}${M.model ? '_modell' : ''}`); } catch (e) { console.error(e); toast('Das Foto hat nicht geklappt.'); } foto.disabled = false; });
+  const kopf = el('div', { class: 'skopf' }, bar, tag, foto, gross); buehne.prepend(kopf);
   let cur = null, token = 0;
 
   async function show(k) {

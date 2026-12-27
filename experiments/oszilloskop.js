@@ -6,6 +6,8 @@
 //  Modell: Braunsche Röhre mit Ablenkplatten, Sägezahn der Zeitablenkung.
 // ============================================================================
 import { viewHost } from '../js/lib/views.js';
+import { bildsammlung, schirm } from '../js/lib/foto.js';
+import { vertiefung, zuordnung } from '../js/lib/beobachten.js';
 
 const RC = 1e3 * 1e-6;                          // s
 const TDIVS = [1e-4, 2e-4, 5e-4, 1e-3, 2e-3, 5e-3, 1e-2, 2e-2, 5e-2, 0.1, 0.2];
@@ -94,13 +96,15 @@ export default {
 <h3>Durchführung</h3>
 <ol>
 <li>Sinus mit f = 200 Hz und Û = 4 V einstellen. Zeit- und Spannungsablenkung so wählen, dass zwei bis drei Perioden den Bildschirm füllen.</li>
+<li><b>Schirmbild aufnehmen.</b> Das Bild liegt mit allen Einstellungen im Tab „Bilder &amp; Auswertung“.</li>
 <li>Trigger ausschalten (Auto) und wieder einschalten. Triggerpegel und Flanke verändern. Was bewirkt die Triggerung?</li>
 <li>Kopplung DC, AC und GND mit einem Offset ausprobieren.</li>
 <li>Im 2D-Aufbau die blauen Cursor auf eine Periode legen, die roten auf Maximum und Minimum. <b>Periode und Amplitude übernehmen.</b> Für mehrere Frequenzen wiederholen und f = 1/T mit der Anzeige des Generators vergleichen.</li>
 <li>Kanal 2 einschalten. Für Frequenzen zwischen 20 Hz und 2 kHz jeweils die Amplitude an beiden Kanälen messen (Cursor erst auf CH1, dann auf CH2) und mit den blauen Cursorn den zeitlichen Abstand zweier Nulldurchgänge. <b>Phasenverschiebung übernehmen.</b></li>
 <li>Im XY-Betrieb die Lissajous-Figur betrachten. Wie ändert sie sich mit der Frequenz?</li>
 <li>CH2 an Generator 2 legen, XY-Betrieb. f₂ so einstellen, dass die Figur steht. Aus der Zahl der Berührpunkte am Rand das Frequenzverhältnis bestimmen.</li>
-<li>Auf „Messwerterfassung“ umschalten. Die Abtastrate verkleinern, bis die angezeigte Kurve nicht mehr stimmt. Bei welcher Abtastrate passiert das? Ein Bild als CSV speichern.</li>
+<li>Auf „Messwerterfassung“ umschalten. Die Abtastrate verkleinern, bis die angezeigte Kurve nicht mehr stimmt. Bei welcher Abtastrate passiert das? Eine Kurve als Zahlenreihe speichern.</li>
+<li><b>Signal X</b> ablesen: Der Generator zeigt seine Werte nicht an. Periodendauer und Amplitude aus den Kästchen bestimmen.</li>
 </ol>`,
     theorie: `
 <h3>Braunsche Röhre</h3>
@@ -198,15 +202,15 @@ export default {
     const gC = group('Cursor und Messung');
     const segCC = segmented({ value: 1, options: [{ value: 1, label: 'rote Cursor an CH1' }, { value: 2, label: 'an CH2' }], onChange: v => { S.cch = v; } });
     const dU = display('ΔU (rot)'), dT = display('Δt (blau)');
-    gC.append(el('div', { class: 'ctl' }, el('div', { style: 'grid-column:1/-1' }, segCC)), dU, dT,
-      el('div', { class: 'bar' }, button('Periode und Amplitude übernehmen', () => takeTU(), 'btn small primary')),
+    gC.append(el('div', { class: 'bar' }, button('Schirmbild aufnehmen', () => album.nimm(), 'btn small primary')), el('div', { class: 'ctl' }, el('div', { style: 'grid-column:1/-1' }, segCC)), dU, dT,
+      el('div', { class: 'bar' }, button('Periode und Amplitude übernehmen', () => takeTU())),
       el('div', { class: 'bar' }, button('Phasenverschiebung übernehmen', () => takePh())),
       el('p', { class: 'muted', style: 'font-size:12.5px;margin:8px 0 0' }, 'Cursor im 2D-Aufbau mit der Maus verschieben.'));
     const gD = group('Gerät');
     const segD = segmented({ value: 'osz', options: [{ value: 'osz', label: 'Oszilloskop' }, { value: 'mwe', label: 'Messwerterfassung' }], onChange: v => { S.dev = v; boxM.hidden = v !== 'mwe'; } });
     const segFs = segmented({ value: 10000, options: [{ value: 200, label: '200 /s' }, { value: 1000, label: '1 kHz' }, { value: 10000, label: '10 kHz' }, { value: 100000, label: '100 kHz' }], onChange: v => { S.fs = v; } });
     const boxM = el('div', { hidden: true }, el('div', { class: 'ctl' }, el('label', { style: 'grid-column:1/-1' }, 'Abtastrate'), el('div', { style: 'grid-column:1/-1' }, segFs)),
-      el('div', { class: 'bar' }, button('Bild speichern (CSV)', () => saveRun(), 'btn small primary')),
+      el('div', { class: 'bar' }, button('Kurve speichern', () => saveRun(), 'btn small primary')),
       el('p', { class: 'muted', style: 'font-size:12.5px;margin:4px 0 0' }, 'Die Messwerterfassung tastet die Spannung in festen Abständen ab. Ist die Abtastrate kleiner als 2·f, zeigt sie eine falsche, zu kleine Frequenz (Aliasing).'));
     gD.append(el('div', { class: 'ctl' }, el('div', { style: 'grid-column:1/-1' }, segD)), boxM);
     function saveRun() {
@@ -228,20 +232,29 @@ export default {
     const chF = new Chart(figF, { xlabel: 'f Generator in Hz', ylabel: 'f = 1/T in Hz' }), chA = new Chart(figA, { xlabel: 'f in Hz', ylabel: 'Û_C / Û' }), chP = new Chart(figP, { xlabel: 'f in Hz', ylabel: 'φ in °' });
     const figSv = el('div', { class: 'fig' }); const chSv = new Chart(figSv, { xlabel: 't in ms', ylabel: 'U in V' });
     const resF = el('div', { class: 'result' }), resA = el('div', { class: 'result' }), resP = el('div', { class: 'result' });
-    messwerte.append(
-      el('div', { class: 'data' },
-        el('div', { class: 'chartbox' }, el('h4', {}, 'Gemessene über eingestellte Frequenz'), figF, resF,
-          csvTools(() => ({ meta: ['Oszilloskop: Periode und Amplitude'], columns: [{ key: 'fg', label: 'f_Generator in Hz' }, { key: 'ch', label: 'Kanal' }, { key: 'T', label: 'T in s' }, { key: 'U', label: 'U_hat in V' }], rows }), 'oszilloskop_messreihe')),
-        el('div', { class: 'chartbox' }, el('h4', {}, 'RC-Glied: Amplitudenverhältnis'), figA, resA)),
-      el('div', { style: 'height:14px' }),
-      el('div', { class: 'data' },
-        el('div', { class: 'chartbox' }, el('h4', {}, 'RC-Glied: Phasenverschiebung'), figP, resP,
-          csvTools(() => ({ meta: ['Oszilloskop: Phasenverschiebung RC-Glied'], columns: [{ key: 'fg', label: 'f in Hz' }, { key: 'dt', label: 'dt in s' }, { key: 'phi', label: 'phi in Grad' }], rows: phs }), 'oszilloskop_phase')),
-        el('div', {}, el('h4', { style: 'margin:0 0 8px' }, 'Phasenverschiebungen'), tblP)),
-      el('div', { style: 'height:14px' }), tbl,
-      el('div', { style: 'height:14px' }),
-      el('div', { class: 'chartbox' }, el('h4', {}, 'Messwerterfassung: gespeichertes Bild'), figSv,
-        csvTools(() => ({ meta: ['Messwerterfassung', `Abtastrate ${S.saved?.fs ?? '-'} /s`], columns: [{ key: 't', label: 't in s' }, { key: 'u1', label: 'U1 in V' }, { key: 'u2', label: 'U2 in V' }], rows: S.saved?.rows || [] }), 'messwerterfassung')));
+    const album = bildsammlung({ name: 'oszilloskop', titel: 'Schirmbilder', knopf: 'Schirmbild aufnehmen', info: 'Ein Schirmbild ist nur zusammen mit seinen Einstellungen brauchbar. Sie stehen deshalb unter jedem Bild.',
+      aufnehmen: () => { const tr = traces(), l = [{ punkte: tr.t1, farbe: '#7dffb8' }]; if (tr.t2.length) l.push({ punkte: tr.t2, farbe: '#ffd65a' });
+        return { bild: schirm(l), titel: S.xy ? 'XY-Betrieb' : `${S.wave === 'sin' ? 'Sinus' : S.wave === 'rect' ? 'Rechteck' : 'Dreieck'}${S.geheim ? ' (Signal X)' : ''}`, daten: [`CH1 (grün) ${fmt(S.v1, S.v1 < 1 ? 1 : 0)} V/Div`, S.ch2 ? `CH2 (gelb) ${fmt(S.v2, S.v2 < 1 ? 1 : 0)} V/Div` : '', S.xy ? '' : `${tLabel(S.td)}/Div`, S.off && !S.geheim ? `Offset ${fmt(S.off, 1)} V` : ''].filter(Boolean).join(' · ') }; } });
+    // Signal X: Der Generator zeigt seine Werte nicht an, Periodendauer und Amplitude müssen abgelesen werden
+    const eT = el('input', { type: 'text', inputmode: 'decimal', 'aria-label': 'Periodendauer in ms' }), eU = el('input', { type: 'text', inputmode: 'decimal', 'aria-label': 'Amplitude in V' }), aus = el('span', { class: 'erg' });
+    const zahl = e => parseFloat(e.value.replace(',', '.'));
+    const xEin = el('div', { class: 'bar xein', hidden: true }, el('label', {}, 'T in ms ', eT), el('label', {}, 'Û in V ', eU), button('Prüfen', () => {
+      const T = zahl(eT) / 1000, U = zahl(eU); if (!(T > 0) || !(U > 0)) { aus.className = 'erg falsch'; aus.textContent = 'Beide Werte eintragen.'; return; }
+      const a = Math.abs(T * f() - 1) < 0.05, b = Math.abs(U / S.U - 1) < 0.06; aus.className = 'erg ' + (a && b ? 'gut' : 'falsch');
+      aus.textContent = a && b ? `Beides richtig. f = 1/T = ${fmt(f(), 0)} Hz` : Math.abs(U / S.U / 2 - 1) < 0.06 ? 'Das ist der Abstand von Minimum zu Maximum. Û ist die Hälfte davon.' : !a && !b ? 'Beide Werte passen noch nicht.' : a ? 'T stimmt, Û noch nicht.' : 'Û stimmt, T noch nicht.'; }, 'btn small primary'), button('Aufgabe beenden', () => geheim(false)), aus);
+    function geheim(an) {
+      S.geheim = an; xEin.hidden = !an; eT.value = eU.value = aus.textContent = ''; for (const e of [segR, sFine, sU, sO, segW]) e.closest('.ctl').hidden = an;
+      if (an) { S.xy = false; segXY.set('yt'); S.wave = 'sin'; segW.set('sin'); S.rng = [10, 100, 1000][Math.floor(Math.random() * 3)]; segR.set(S.rng); S.fine = [1.25, 2, 2.5, 4, 5][Math.floor(Math.random() * 5)]; sFine.set(S.fine); S.U = 0.5 * (2 + Math.floor(Math.random() * 13)); sU.set(S.U); S.off = 0; sO.set(0); toast('Signal X liegt an CH1. Zeit- und Spannungsablenkung passend einstellen und ablesen.'); document.querySelector('.buehne')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+    }
+    messwerte.append(album.el,
+      el('div', { class: 'chartbox' }, el('h4', {}, 'Signal X ablesen'), el('p', { class: 'klein' }, 'Der Generator liefert eine unbekannte Sinusspannung und verrät seine Werte nicht. Zählt die Kästchen und rechnet mit den Einstellungen um.'),
+        el('div', { class: 'bar' }, button('Neues Signal X', () => geheim(true), 'btn small primary')), xEin),
+      vertiefung('Messreihe: Periodendauer und Frequenz', 'Vergleich mit der Anzeige des Generators', el('div', { class: 'chartbox' }, el('h4', {}, 'Gemessene über eingestellte Frequenz'), figF, resF), el('div', { style: 'height:14px' }), tbl),
+      vertiefung('RC-Glied an Kanal 2', 'Amplitudenverhältnis und Phasenverschiebung', el('div', { class: 'data' },
+        el('div', { class: 'chartbox' }, el('h4', {}, 'Amplitudenverhältnis'), figA, resA),
+        el('div', { class: 'chartbox' }, el('h4', {}, 'Phasenverschiebung'), figP, resP)), el('div', { style: 'height:14px' }), tblP),
+      vertiefung('Messwerterfassung', 'Kurve als Zahlenreihe speichern', el('div', { class: 'chartbox' }, el('h4', {}, 'Gespeichertes Bild'), figSv,
+        csvTools(() => ({ meta: ['Messwerterfassung', `Abtastrate ${S.saved?.fs ?? '-'} /s`], columns: [{ key: 't', label: 't in s' }, { key: 'u1', label: 'U1 in V' }, { key: 'u2', label: 'U2 in V' }], rows: S.saved?.rows || [] }), 'messwerterfassung'))));
     const thA = x => 1 / Math.sqrt(1 + (2 * Math.PI * x * RC) ** 2), thP = x => Math.atan(2 * Math.PI * x * RC) * 180 / Math.PI;
     function redraw() {
       tbl.render(rows); tblP.render(phs);
@@ -303,8 +316,8 @@ export default {
         q('oTrig').setAttribute('y1', Y(S.lvl / S.v1)); q('oTrig').setAttribute('y2', Y(S.lvl / S.v1)); q('oTrig').setAttribute('opacity', S.trig === 'auto' || S.xy ? 0 : 1);
         q('oInfo').textContent = (S.dev === 'mwe' ? 'Messwerterfassung · ' : '') + (S.xy ? `XY · X: CH1 ${fmt(S.v1, 1)} V/Div · Y: CH2 ${fmt(S.v2, 1)} V/Div` : `CH1 ${fmt(S.v1, 1)} V/Div ${S.c1}   CH2 ${S.ch2 ? fmt(S.v2, 1) + ' V/Div' : 'aus'}   ${tLabel(S.td)}/Div`);
         q('oRun').textContent = S.xy ? '' : S.trig === 'auto' ? 'kein Trigger' : nextCross(S.t) == null ? 'Pegel außerhalb: kein Trigger' : 'getriggert';
-        q('oGf').textContent = f() >= 1000 ? `${fmt(f() / 1000, 3)} kHz` : `${fmt(f(), 1)} Hz`; q('oGu').textContent = `Û ${fmt(S.U, 1)} V`;
-        q('oGw').textContent = `${S.wave === 'sin' ? 'Sinus' : S.wave === 'rect' ? 'Rechteck' : 'Dreieck'} · U_eff = ${fmt(S.U / (S.wave === 'sin' ? Math.SQRT2 : S.wave === 'rect' ? 1 : Math.sqrt(3)), 2)} V${S.off ? ` · Offset ${fmt(S.off, 1)} V` : ''}${S.dev === 'mwe' ? ` · Abtastrate ${fmt(S.fs, 0)} /s` : ''}`;
+        q('oGf').textContent = S.geheim ? '? Hz' : f() >= 1000 ? `${fmt(f() / 1000, 3)} kHz` : `${fmt(f(), 1)} Hz`; q('oGu').textContent = S.geheim ? 'Û ? V' : `Û ${fmt(S.U, 1)} V`;
+        q('oGw').textContent = S.geheim ? 'Signal X' : `${S.wave === 'sin' ? 'Sinus' : S.wave === 'rect' ? 'Rechteck' : 'Dreieck'} · U_eff = ${fmt(S.U / (S.wave === 'sin' ? Math.SQRT2 : S.wave === 'rect' ? 1 : Math.sqrt(3)), 2)} V${S.off ? ` · Offset ${fmt(S.off, 1)} V` : ''}${S.dev === 'mwe' ? ` · Abtastrate ${fmt(S.fs, 0)} /s` : ''}`;
         q('oG2').textContent = S.ch2 && S.c2src === 'gen' ? `CH2 an Generator 2: ${fmt(S.f2, 0)} Hz, φ₂ = ${S.ph2}°` : '';
         q('oC2dot').setAttribute('opacity', S.ch2 && S.c2src === 'rc' ? 1 : 0.25); q('oC2lab').setAttribute('opacity', S.ch2 ? 1 : 0.25);
         q('oDU').textContent = `ΔU = ${fmt(cDU(), 2)} V (CH${S.cch})`; q('oDT').textContent = `Δt = ${fmt(cDT() * 1000, 3)} ms`; q('oDF').textContent = `1/Δt = ${fmt(1 / Math.max(1e-9, cDT()), 1)} Hz`;
@@ -359,7 +372,7 @@ export default {
       const bspot = glowSprite(THREE, 0xc8ffe0, 0.012); tubeG.add(bspot);
       let acc = 0;
       const off = lab.onFrame(dt => {
-        gen.displays[0].draw(f() >= 1000 ? fmt(f() / 1000, 2) : fmt(f(), 0), f() >= 1000 ? 'kHz' : 'Hz'); gen.displays[1].draw(fmt(S.U, 1), 'V');
+        gen.displays[0].draw(S.geheim ? '---' : f() >= 1000 ? fmt(f() / 1000, 2) : fmt(f(), 0), f() >= 1000 ? 'kHz' : 'Hz'); gen.displays[1].draw(S.geheim ? '---' : fmt(S.U, 1), 'V');
         const model = MM.model; tubeG.visible = model; if (huelle.m !== model) { huelle.m = model; for (const h of huelle) { const u = h.userData; h.transparent = model || u.tr; h.opacity = u.op * (model ? 0.13 : 1); h.depthWrite = !model && u.dw; h.needsUpdate = true; } } scr.material.transparent = model; scr.material.opacity = model ? 0.75 : 1;
         acc += dt;
         if (acc > 0.04) {

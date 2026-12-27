@@ -5,6 +5,8 @@
 //  Modell: Wellenfeld hinter N Spalten und Zeigerkette aus N Zeigern.
 // ============================================================================
 import { viewHost } from '../js/lib/views.js';
+import { bildsammlung, leinwand, lineal } from '../js/lib/foto.js';
+import { vertiefung, zuordnung } from '../js/lib/beobachten.js';
 import { lamRGB, rgbStr, maxima, screenBins, binColor, WHITE } from '../js/lib/optik.js';
 
 const SOURCES = [
@@ -152,7 +154,7 @@ export default {
     const gMs = group('Messung mit den Markern');
     const sK = slider({ label: 'Ordnung k (Marker auf −k und +k)', min: 1, max: 4, step: 1, value: 1, onInput: v => { S.k = v; S.ver++; } });
     const dDx = display('Δx (Marker 1 → 2)'), dAl = display('α_k = arctan(Δx / 2a)'), dLam = display('λ = g·sin α_k / k');
-    gMs.append(sK, dDx, dAl, dLam, el('div', { class: 'bar' }, button('Messwert übernehmen', () => take(), 'btn small primary')),
+    gMs.append(sK, dDx, dAl, dLam, el('div', { class: 'bar' }, button('Schirmbild aufnehmen', () => album.nimm(), 'btn small'), button('Messwert übernehmen', () => take(), 'btn small primary')),
       el('p', { class: 'muted', style: 'font-size:12.5px;margin:8px 0 0' }, 'Marker im 2D-Aufbau ziehen oder anklicken und mit den Pfeiltasten verschieben (Umschalt = 1 mm).'));
     const gN = group('Modell: Spaltanzahl N');
     const sN = slider({ label: 'beleuchtete Spalte im Modell', min: 2, max: 12, step: 1, value: S.N, onInput: v => { S.N = v; drawNChart(); } });
@@ -170,10 +172,24 @@ export default {
     const chL = new Chart(figL, { xlabel: 'k · Linien pro mm', ylabel: 'sin α_k' });
     const chN = new Chart(figN, { xlabel: 'Gangunterschied benachbarter Spalte Δs / λ', ylabel: 'I / I₀', ymin: 0, ymax: 1.05, xmin: -0.25, xmax: 2.25, includeZero: false });
     const resL = el('div', { class: 'result' });
-    messwerte.append(
+    function schirmbild() {
+      if (!S.on) { toast('Die Lichtquelle ist ausgeschaltet.'); return null; }
+      const W = 1600, H = 150, c = leinwand(W, H + 56), g = c.getContext('2d'); g.fillStyle = '#0b0d0f'; g.fillRect(0, 0, W, H + 56);
+      const acc = screenBins(lines(), gM(), S.a, S.span, W, { sigma: white() ? 2.2 : 1.5, gain: white() ? 1.6 : 2.6 });
+      for (let i = 0; i < W; i++) { const [r, gg, b] = binColor(acc, i, [12, 13, 15]); g.fillStyle = `rgb(${r},${gg},${b})`; g.fillRect(i, 0, 1.2, H); }
+      lineal(g, 0, H + 4, W, -S.span / 20, S.span / 20, S.span <= 200 ? 2 : S.span <= 600 ? 5 : S.span <= 1000 ? 10 : 20, 'cm', { schrift: 24 });
+      return { bild: c, titel: S.src.name + (S.src.id === 'x' || white() ? '' : `, ${S.src.nm} nm`), daten: `${S.lpm} Linien/mm · a = ${fmt(S.a, 2)} m` };
+    }
+    const album = bildsammlung({ name: 'gitter', titel: 'Schirmbilder vergleichen', streifen: true, knopf: 'Schirmbild aufnehmen', aufnehmen: schirmbild,
+      info: 'Nehmt dasselbe Gitter mit rotem, grünem, blauem und weißem Licht auf. Danach dieselbe Farbe mit einem feineren Gitter.' });
+    messwerte.append(album.el,
+      zuordnung({ titel: 'Was zeigen die Bilder?', zeilen: [
+        { text: 'In der Mitte (k = 0) ist weißes Licht', opt: ['weiß', 'rot', 'dunkel'], ok: 0, warum: 'In der Mitte ist der Gangunterschied für alle Farben null.' },
+        { text: 'Im Spektrum 1. Ordnung liegt außen', opt: ['Blau', 'Grün', 'Rot'], ok: 2, warum: 'Rotes Licht hat die größte Wellenlänge und wird am stärksten abgelenkt.' },
+        { text: 'Mit mehr Linien pro Millimeter', opt: ['rücken die Maxima auseinander', 'rücken die Maxima zusammen', 'ändert sich nichts'], ok: 0, warum: 'Die Gitterkonstante g wird kleiner, der Winkel größer.' }] }),
       el('div', { class: 'data' },
         el('div', { class: 'chartbox' }, el('h4', {}, 'Auswertung: sin α über k · Linienzahl'), figL, resL,
-          csvTools(() => ({ meta: ['Optisches Gitter – Wellenlängenbestimmung'], columns: [{ key: 'src', label: 'Quelle' }, { key: 'lpm', label: 'Linien pro mm' }, { key: 'a', label: 'a in m' }, { key: 'k', label: 'k' }, { key: 'dx', label: 'Delta x in mm' }, { key: 'al', label: 'alpha in Grad' }, { key: 'lam', label: 'lambda in m' }, { key: 'lamN', label: 'lambda Kleinwinkel in m' }], rows }), 'gitter_messreihe')),
+          csvTools(() => ({ meta: ['Optisches Gitter – Wellenlängenbestimmung'], columns: [{ key: 'src', label: 'Quelle' }, { key: 'lpm', label: 'Linien pro mm' }, { key: 'a', label: 'a in m' }, { key: 'k', label: 'k' }, { key: 'dx', label: 'Delta x in mm' }, { key: 'al', label: 'alpha in Grad' }, { key: 'lam', label: 'lambda in m' }, { key: 'lamN', label: 'lambda Kleinwinkel in m' }], rows }), 'gitter_messreihe', { datei: false })),
         el('div', { class: 'chartbox' }, el('h4', {}, 'Modell: Helligkeit hinter N Spalten'), figN,
           el('p', { class: 'muted', style: 'font-size:13px;margin:8px 0 0' }, 'Grau gestrichelt: Doppelspalt (N = 2). Die Maxima liegen an derselben Stelle, werden mit wachsendem N aber schmaler.'))),
       el('div', { style: 'height:14px' }), tbl,

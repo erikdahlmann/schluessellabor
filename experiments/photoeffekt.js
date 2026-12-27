@@ -5,6 +5,7 @@
 //  Modell: I(U) = I_ph·(1 − U/U₀)² für U < U₀, dazu ein kleiner Gegenstrom aus der Anode.
 // ============================================================================
 import { viewHost } from '../js/lib/views.js';
+import { beobachtungsreihe } from '../js/lib/beobachten.js';
 const E = 1.602176634e-19, H = 6.62607015e-34, C0 = 299792458;
 const LINES = [
   { id: 'gelb', name: 'gelb', nm: 578.0, qe: 0.30 },
@@ -108,7 +109,7 @@ export default {
 <li>Lampe einschalten und einige Minuten warten, bis sie ihre volle Helligkeit erreicht (hier verkürzt).</li>
 <li>Filter wählen. Bei <i>U</i> = 0 fließt der größte Fotostrom.</li>
 <li>Gegenspannung langsam erhöhen, bis der Strom gerade null ist. Diese Spannung ist <i>U₀</i>. <b>U₀ übernehmen</b>.</li>
-<li>Für alle fünf Linien wiederholen. Zusätzlich bei einer Linie die Blende verändern: <i>U₀</i> bleibt gleich, nur der Strom ändert sich.</li>
+<li>Für alle fünf Linien wiederholen. Zusätzlich bei einer Linie die Blende verändern: Was passiert mit dem Strom, was mit <i>U₀</i>?</li>
 <li>Optional: <b>Kennlinie aufnehmen</b> zeigt den ganzen Verlauf <i>I(U)</i>.</li>
 </ol>
 <h3>Variante: Kondensatormethode</h3>
@@ -193,12 +194,24 @@ export default {
     const chA = new Chart(figA, { xlabel: 'f in 10¹⁴ Hz', ylabel: 'U₀ in V', xmin: 0, xgrow: true });
     const chB = new Chart(figB, { xlabel: 'U in V', ylabel: 'I in nA' });
     const resA = el('div', { class: 'result' });
-    messwerte.append(
+    // Zwei Kennlinien zum Vergleich, fertig aufgenommen
+    function zwei(...L) {
+      if (S.sweep) { S.sweep = null; bSweep.disabled = false; } cOn.set(true); S.on = true; gL.led(true); S.warm = 1; segM.set('gegen'); S.mode = 'gegen'; gU.style.display = ''; curves.length = 0; const F = ['#ffd27a', '#86dcff'];
+      L.forEach(([id, ap], i) => { sF.set(id); S.line = LINES.find(l => l.id === id); sAp.set(ap * 100); S.ap = ap; const c = { name: `${S.line.name}, Blende ${Math.round(ap * 100)} %`, color: F[i], pts: [] }; for (let U = 0; U <= 2.001; U += 0.01) c.pts.push([+U.toFixed(2), +((current(U) + gauss(5e-12)) * 1e9).toFixed(4)]); curves.push(c); });
+      dF.set(`${fmt(C0 / (S.line.nm * 1e-9) / 1e14, 2)}·10¹⁴ Hz`); redraw(); figB.closest('.chartbox').scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+    const reihe = beobachtungsreihe({
+      titel: 'Helligkeit oder Farbe?', frage: 'Der Knopf nimmt zwei Kennlinien auf. Vergleicht sie im Diagramm darunter: Höhe des Stroms bei U = 0 und die Spannung U₀, bei der kein Strom mehr fließt.', knopf: 'Zwei Kennlinien aufnehmen', antworten: [{ value: 'g', label: 'wird größer' }, { value: '=', label: 'bleibt gleich' }, { value: 'k', label: 'wird kleiner' }],
+      faelle: [{ id: 'I', text: 'Helleres Licht derselben Farbe: der Fotostrom', tun: () => { zwei(['blau', 0.4], ['blau', 1]); reihe.melde('I', 'g'); return false; }, warum: 'Mehr Photonen lösen mehr Elektronen aus.' }, { id: 'U', text: 'Helleres Licht derselben Farbe: die Spannung U₀', tun: () => { zwei(['blau', 0.4], ['blau', 1]); reihe.melde('U', '='); return false; }, warum: 'Das einzelne Elektron bekommt nicht mehr Energie. Nach dem Wellenmodell müsste es das.' },
+        { id: 'f', text: 'Violett statt Grün: die Spannung U₀', tun: () => { zwei(['gruen', 1], ['violett', 1]); reihe.melde('f', 'g'); return false; }, warum: 'Die Frequenz ist höher, jedes Photon bringt mehr Energie mit.' }],
+      regel: { text: ['Die Energie der Elektronen hängt von der ', { opt: ['Helligkeit', 'Frequenz'], ok: 1 }, ' des Lichts ab. Die Anzahl der Elektronen hängt von der ', { opt: ['Helligkeit', 'Frequenz'], ok: 0 }, ' ab. Licht gibt seine Energie also ', { opt: ['gleichmäßig verteilt', 'in Portionen der Größe h·f'], ok: 1 }, ' ab.'] }
+    });
+    messwerte.append(reihe.el,
       el('div', { class: 'data' },
         el('div', { class: 'chartbox' }, el('h4', {}, 'Auswertung: U₀ über f'), figA, resA,
-          csvTools(() => ({ meta: ['Photoeffekt – Gegenfeldmethode'], columns: [{ key: 'farbe', label: 'Linie' }, { key: 'nm', label: 'lambda in nm' }, { key: 'f', label: 'f in Hz' }, { key: 'ap', label: 'Blende' }, { key: 'meth', label: 'Methode' }, { key: 'U0', label: 'U0 in V' }], rows }), 'photoeffekt_messreihe')),
+          csvTools(() => ({ meta: ['Photoeffekt – Gegenfeldmethode'], columns: [{ key: 'farbe', label: 'Linie' }, { key: 'nm', label: 'lambda in nm' }, { key: 'f', label: 'f in Hz' }, { key: 'ap', label: 'Blende' }, { key: 'meth', label: 'Methode' }, { key: 'U0', label: 'U0 in V' }], rows }), 'photoeffekt_messreihe', { datei: false })),
         el('div', { class: 'chartbox' }, el('h4', {}, 'Kennlinien I(U)'), figB,
-          el('p', { class: 'muted', style: 'font-size:13px;margin:8px 0 0' }, 'Kennlinien bei gleicher Linie und verschiedener Blende schneiden die U-Achse an derselben Stelle.'),
+          el('p', { class: 'muted', style: 'font-size:13px;margin:8px 0 0' }, 'U₀ ist die Spannung, bei der die Kurve die U-Achse erreicht.'),
           csvTools(() => ({ meta: ['Photoeffekt – Kennlinien'], columns: [{ key: 'kurve', label: 'Kennlinie' }, { key: 'U', label: 'U in V' }, { key: 'I', label: 'I in nA' }], rows: curves.flatMap(c => c.pts.map(p => ({ kurve: c.name, U: p[0], I: p[1] }))) }), 'photoeffekt_kennlinien'))),
       el('div', { style: 'height:14px' }), tbl);
     function redraw() {

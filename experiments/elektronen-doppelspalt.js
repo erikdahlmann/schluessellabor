@@ -6,6 +6,8 @@
 //  Modell: Wahrscheinlichkeitswelle hinter dem Spalt, Welcher-Weg-Messung.
 // ============================================================================
 import { viewHost } from '../js/lib/views.js';
+import { bildsammlung, leinwand, lineal } from '../js/lib/foto.js';
+import { vertiefung, zuordnung } from '../js/lib/beobachten.js';
 
 const H = 6.626e-34, ME = 9.109e-31, QE = 1.602e-19, C = 2.998e8;
 const G_SLIT = 2.0e-6, B_SLIT = 0.5e-6, A = 0.35, V = 20000;        // Spaltabstand, Spaltbreite, Abstand, Vergrößerung
@@ -189,7 +191,7 @@ export default {
     const gS = group('Spalte');
     const segO = segmented({ value: 'both', options: [{ value: 'both', label: 'beide offen' }, { value: 'left', label: 'nur oben' }, { value: 'right', label: 'nur unten' }], onChange: v => { S.open = v; changed(); } });
     const cWW = check({ label: 'Welcher-Weg-Messung', checked: false, onChange: v => { S.ww = v; changed(); } });
-    gS.append(el('div', { class: 'ctl' }, el('div', { style: 'grid-column:1/-1' }, segO)), cWW, el('div', { class: 'bar' }, button('Detektor löschen', () => { S.hits.length = 0; S.ver++; })));
+    gS.append(el('div', { class: 'ctl' }, el('div', { style: 'grid-column:1/-1' }, segO)), cWW, el('div', { class: 'bar' }, button('Detektor löschen', () => { S.hits.length = 0; S.ver++; }), button('Bild aufnehmen', () => album.nimm())), el('div', { class: 'bar' }, button('Bilder bei 10, 100, 1000, 10 000', () => bildreihe(), 'btn small primary')));
     const gM = group('Messung mit den Markern');
     const sK = slider({ label: 'Streifenabstände k zwischen den Markern', min: 1, max: 10, step: 1, value: S.k, onInput: v => { S.k = v; } });
     const dDx = display('Δx (Marker 1 → 2)'), dL2 = display('λ = Δx·g / (k·V·a)');
@@ -200,9 +202,9 @@ export default {
     const gB = group('Elektronenbeugungsröhre', { led: true }); gB.led(true);
     const sUB = slider({ label: 'Anodenspannung U', min: 2, max: 5, step: 0.1, value: 4, unit: 'kV', digits: 1, onInput: v => { SB.U = v * 1000; } });
     const dLB = display('λ = h/p (de Broglie)'), dDB = display('Durchmesser D zwischen den Markern');
-    gB.append(sUB, dLB, dDB, el('div', { class: 'bar' }, button('als inneren Ring übernehmen', () => takeB(0), 'btn small primary')), el('div', { class: 'bar' }, button('als äußeren Ring übernehmen', () => takeB(1), 'btn small primary')),
+    gB.append(sUB, dLB, el('div', { class: 'bar' }, button('Bild der Ringe aufnehmen', () => album.nimm(), 'btn small')), dDB, el('div', { class: 'bar' }, button('als inneren Ring übernehmen', () => takeB(0), 'btn small primary')), el('div', { class: 'bar' }, button('als äußeren Ring übernehmen', () => takeB(1), 'btn small primary')),
       el('p', { class: 'muted', style: 'font-size:12.5px;margin:8px 0 0' }, 'Die Marker unter dem Schirm im 2D-Aufbau auf gegenüberliegende Stellen eines Rings ziehen.'));
-    function setSetup(v) { SB.setup = v; gB.hidden = v !== 'br'; for (const g of [gQ, gS, gM]) g.hidden = v === 'br'; if (v === 'br') { S.rate0 = S.rate; } hostRef?.refresh(); }
+    function setSetup(v) { SB.setup = v; gB.hidden = v !== 'br'; teilB.hidden = v !== 'br'; teilD.hidden = v === 'br'; window.dispatchEvent(new Event('resize')); for (const g of [gQ, gS, gM]) g.hidden = v === 'br'; if (v === 'br') { S.rate0 = S.rate; } hostRef?.refresh(); }
     controls.append(gV, gB, gQ, gS, gM);
     for (const g of [gQ, gS, gM]) g.hidden = true;
     const rowsB = [];
@@ -211,10 +213,27 @@ export default {
       { key: 'lam', label: 'λ aus dem Ring in pm', digits: 1 }, { key: 'lamDB', label: 'λ = h/p in pm', digits: 1 }
     ], { onDelete: i => { rowsB.splice(i, 1); redrawB(); } });
     const figB = el('div', { class: 'fig' }), resB = el('div', { class: 'result' }); const chB = new Chart(figB, { xlabel: '1/√U in 1/√V', ylabel: 'λ in pm' });
-    messwerte.append(el('h3', { style: 'margin:0 0 10px' }, 'Elektronenbeugungsröhre'),
-      el('div', { class: 'chartbox' }, el('h4', {}, 'λ aus den Ringen über 1/√U'), figB, resB,
-        csvTools(() => ({ meta: ['Elektronenbeugungsroehre, L = 0,135 m, d1 = 213 pm, d2 = 123 pm'], columns: [{ key: 'U', label: 'U in V' }, { key: 'ring', label: 'Ring (0 innen, 1 aussen)' }, { key: 'D', label: 'D in cm' }, { key: 'lam', label: 'lambda in pm' }], rows: rowsB }), 'elektronenbeugung_messreihe')),
-      el('div', { style: 'height:10px' }), tblB, el('h3', { style: 'margin:22px 0 10px' }, 'Doppelspalt'));
+    // Bilder: Beugungsringe (mit cm-Lineal) oder Trefferbild auf dem Detektor
+    function ringbild() {
+      const c = leinwand(900, 960), g = c.getContext('2d'), k = leinwand(840, 840), R = SCR_R * 100; drawScreen(k, SB.U, false); g.fillStyle = '#07090a'; g.fillRect(0, 0, 900, 960); g.drawImage(k, 30, 20);
+      lineal(g, 30, 880, 840, -R, R, 1, 'cm', { schrift: 24 }); return { bild: c, titel: `Beugungsringe bei ${fmt(SB.U / 1000, 1)} kV`, daten: 'Schirm von vorn' };
+    }
+    const einst = () => `U = ${fmt(S.U / 1000, 0)} kV · ${S.open === 'both' ? 'beide Spalte offen' : 'nur ein Spalt offen'}${S.ww ? ' · mit Welcher-Weg-Messung' : ''}`;
+    function trefferbild(n = S.hits.length) {
+      const W = 1200, H = 420, c = leinwand(W, H + 60), g = c.getContext('2d'), r = n > 3000 ? 1.5 : n > 300 ? 2 : 3; g.fillStyle = '#07100c'; g.fillRect(0, 0, W, H + 60); g.fillStyle = '#b8ffd8';
+      for (let i = 0; i < n; i++) { const [x, y] = S.hits[i]; g.beginPath(); g.arc((x / S.span + 0.5) * W, H / 2 + y * H * 0.48, r, 0, 7); g.fill(); }
+      lineal(g, 0, H + 6, W, -S.span / 2, S.span / 2, 10, 'mm', { schrift: 24 }); return { bild: c, titel: `${n < 10000 ? n : String(n).replace(/(\d{3})$/, ' $1')} ${n === 1 ? 'Elektron' : 'Elektronen'}`, daten: einst() };
+    }
+    const album = bildsammlung({ name: 'elektronen', titel: 'Bilder vom Detektor', knopf: 'Bild aufnehmen', info: 'Doppelspalt: Vergleicht wenige und viele Treffer, einen und zwei offene Spalte, mit und ohne Welcher-Weg-Messung. Beugungsröhre: Vergleicht die Ringe bei verschiedenen Spannungen.',
+      aufnehmen: () => { if (SB.setup === 'br') return ringbild(); if (!S.hits.length) { toast('Auf dem Detektor ist noch nichts. Erst den Strahlstrom einschalten.'); return null; } return trefferbild(); } });
+    async function bildreihe() {
+      S.hits.length = 0; S.ver++; while (S.hits.length < 10000) { const h = hit(); if (h) S.hits.push(h); }
+      for (const n of [10, 100, 1000, 10000]) await album.nimm(trefferbild(n)); toast('Vier Bilder derselben Aufnahme: nach 10, 100, 1000 und 10 000 Elektronen.');
+    }
+    const teilB = el('div', {}, el('div', { class: 'chartbox' }, el('h4', {}, 'λ aus den Ringen über 1/√U'), figB, resB,
+        csvTools(() => ({ columns: [{ key: 'U', label: 'U in V' }, { key: 'ring', label: 'Ring (0 innen, 1 außen)' }, { key: 'D', label: 'D in cm' }, { key: 'lam', label: 'λ in pm' }], rows: rowsB }), 'elektronenbeugung_messreihe', { datei: false })),
+      el('div', { style: 'height:14px' }), tblB), teilD = el('div', { hidden: true });
+    messwerte.append(album.el, teilB, teilD);
     function redrawB() {
       tblB.render(rowsB);
       const pts = rowsB.map(r => [1 / Math.sqrt(r.U), r.lam]); const f = pts.length >= 2 ? fit.propFit(pts.map(p => p[0]), pts.map(p => p[1])) : null;
@@ -237,10 +256,15 @@ export default {
     const figL = el('div', { class: 'fig' }), figP = el('div', { class: 'fig' });
     const chL = new Chart(figL, { xlabel: '1/√U in 1/√V', ylabel: 'λ in pm' }), chP = new Chart(figP, { xlabel: 'x in mm', ylabel: 'Treffer je Bereich', ymin: 0 });
     const resL = el('div', { class: 'result' });
-    messwerte.append(
+    teilD.append(zuordnung({ titel: 'Was zeigen die Trefferbilder?', zeilen: [
+        { text: 'Wo das nächste Elektron auftrifft,', opt: ['lässt sich genau vorhersagen', 'lässt sich nicht vorhersagen'], ok: 1, warum: 'Vorhersagen kann man nur die Wahrscheinlichkeit für jede Stelle.' },
+        { text: 'Das Streifenmuster entsteht', opt: ['weil sich viele Elektronen gegenseitig stören', 'auch, wenn immer nur ein Elektron unterwegs ist'], ok: 1, warum: 'Jedes Elektron wird durch eine Wahrscheinlichkeitswelle beschrieben, die durch beide Spalte läuft.' },
+        { text: 'Misst man, durch welchen Spalt die Elektronen gehen,', opt: ['bleiben die Streifen', 'verschwinden die Streifen'], ok: 1, warum: 'Weg-Information und Interferenz schließen sich aus.' },
+        { text: 'Bei höherer Spannung', opt: ['rücken die Streifen zusammen', 'rücken die Streifen auseinander'], ok: 0, warum: 'Der Impuls steigt, die Wellenlänge λ = h/p wird kleiner.' }] }),
+      el('div', { style: 'height:16px' }),
       el('div', { class: 'data' },
         el('div', { class: 'chartbox' }, el('h4', {}, 'Auswertung: λ über 1/√U'), figL, resL,
-          csvTools(() => ({ meta: ['Elektronen-Doppelspalt', `g = ${G_SLIT} m, a = ${A} m, V = ${V}`], columns: [{ key: 'U', label: 'U in V' }, { key: 'k', label: 'k' }, { key: 'dx', label: 'Delta x in mm' }, { key: 'd', label: 'd in mm' }, { key: 'lam', label: 'lambda in m' }, { key: 'lamDB', label: 'lambda h/p in m' }], rows }), 'elektronen_doppelspalt')),
+          csvTools(() => ({ meta: ['Elektronen-Doppelspalt', `g = ${G_SLIT} m, a = ${A} m, V = ${V}`], columns: [{ key: 'U', label: 'U in V' }, { key: 'k', label: 'k' }, { key: 'dx', label: 'Delta x in mm' }, { key: 'd', label: 'd in mm' }, { key: 'lam', label: 'lambda in m' }, { key: 'lamDB', label: 'lambda h/p in m' }], rows }), 'elektronen_doppelspalt', { datei: false })),
         el('div', { class: 'chartbox' }, el('h4', {}, 'Verteilung der Treffer'), figP,
           el('p', { class: 'muted', style: 'font-size:13px;margin:8px 0 0' }, 'Violett gestrichelt: berechnete Wahrscheinlichkeit |ψ|², auf die Trefferzahl skaliert.'))),
       el('div', { style: 'height:14px' }), tbl);

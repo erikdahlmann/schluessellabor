@@ -6,6 +6,7 @@
 //  Wechselspannung: Ring schwebt. Gleichspannung: Ring springt beim Einschalten.
 // ============================================================================
 import { viewHost } from '../js/lib/views.js';
+import { beobachtungsreihe, vertiefung } from '../js/lib/beobachten.js';
 
 const RC_ = 2, LC = 0.15, M0 = 1e-4, LAM = 0.08, CORE = 0.30, COIL_H = 0.16, G = 9.81, L_R = 6e-8;
 const RINGS = {
@@ -16,7 +17,7 @@ const RINGS = {
 };
 // Grundversuch (Handbuch): Ring hängt neben der waagerechten Spule, Gleichstrom aus dem Akku
 const RC_H = 5, LC_H = 0.108, M0H = 4e-4, LAMH = 0.05, LP = 0.35, D0 = 0.01, UB_MAX = 12;
-const PHASE = ['', 'Phase 1: Einschalten · der Ring wird abgestoßen', 'Phase 2: Strom konstant · der Ring kriecht zurück', 'Strom fließt konstant · der Ring ruht', 'Phase 3: Ausschalten · der Ring wird angezogen', 'Phase 4: Strom aus · der Ring pendelt aus'];
+const PHASE = ['', 'Phase 1: Strom steigt', 'Phase 2: Strom konstant', 'Strom fließt konstant', 'Phase 3: Strom sinkt', 'Phase 4: kein Strom'];
 const gOf = z => z <= CORE ? Math.exp(-z / LAM) : Math.exp(-CORE / LAM) * Math.exp(-(z - CORE) / 0.015);
 const dgOf = z => z <= CORE ? -gOf(z) / LAM : -gOf(z) / 0.015;
 
@@ -86,8 +87,10 @@ export default {
 <h3>Grundversuch: hängender Ring</h3>
 <p>Eine Spule (500 Windungen, R = 5 Ω) liegt waagerecht. Ihr langer Eisenkern ragt zur Seite heraus. Ein Aluminiumring hängt an zwei Fäden (bifilar, 35 cm) um den Kern, 1 cm vor dem Spulenende. Ein Akku mit Taster liefert den Strom, ein Maßstab unter dem Ring zeigt die Auslenkung.</p>
 <ol>
+<li>Im Tab „Beobachtung &amp; Auswertung“ für jede Situation eine Vermutung eintragen: Einschalten, konstanter Strom, Ausschalten, Akku umgepolt, geschlitzter Ring.</li>
 <li>Taster drücken und gedrückt halten. Den Ring genau beobachten und vier Phasen unterscheiden: Was passiert beim Einschalten, während der Strom fließt, beim Ausschalten und danach?</li>
-<li>Größte Auslenkung und die Zeit bis zum Umkehrpunkt notieren, <b>Messwert übernehmen</b>. Mit 6 V und 12 V vergleichen.</li>
+<li>Beobachtungen eintragen und den Merksatz ergänzen.</li>
+<li>Zur Vertiefung: Größte Auslenkung und die Zeit bis zum Umkehrpunkt notieren, <b>Messwert übernehmen</b>. Mit 6 V und 12 V vergleichen.</li>
 <li>Den Spulenstrom nach dem Einschalten auswerten: Halbwertszeit ablesen, daraus L = R·T½/ln 2. Ist das Feld schon aufgebaut, wenn der Ring umkehrt?</li>
 <li>Mit geschlitztem Ring, Kupferring und gekühltem Ring wiederholen.</li>
 </ol>
@@ -152,7 +155,7 @@ export default {
   async mount({ stage, controls, messwerte, ui, Chart, csvTools, fit }) {
     const { el, group, slider, segmented, check, button, fmt, dataTable, toast, display } = ui;
     const S = { mode: 'ac', Uac: 150, Udc: 40, on: false, ring: 'al', hold: false, slow: false, t: 0, I: 0, Ir: 0, Psi: 0, z: 0, v: 0, T: 20, state: 'core',
-      jump: 0, zAvg: 0, vAvg: 0, Ieff: 0, hist: [], F: 0, flyX: 0, setup: 'h', Ub: 12, onPrev: false, phase: 0, tOn: 0, xmax: 0, tTurn: null, irec: [], irecShow: [] };
+      jump: 0, zAvg: 0, vAvg: 0, Ieff: 0, hist: [], F: 0, flyX: 0, setup: 'h', Ub: 12, pol: 1, onPrev: false, phase: 0, tOn: 0, xmax: 0, tTurn: null, irec: [], irecShow: [] };
     const H = () => S.setup === 'h';
     let hostRef = null;
     const ring = () => RINGS[S.ring];
@@ -169,7 +172,8 @@ export default {
     bT.addEventListener('pointerdown', e => { e.preventDefault(); press(true); }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) bT.addEventListener(ev, () => { if (S.on) press(false); });
     bT.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); press(true); } }); bT.addEventListener('keyup', () => press(false));
     const bT2 = button('Schalter: ein / aus', () => press(!S.on));
-    gH.append(sUB, el('div', { class: 'bar' }, bT, bT2));
+    const segPo = segmented({ value: 1, options: [{ value: 1, label: 'Polung normal' }, { value: -1, label: 'umgepolt' }], onChange: v => { S.pol = v; } });
+    gH.append(sUB, segPo, el('div', { class: 'bar' }, bT, bT2));
     const gQ = group('Spannungsquelle', { led: true });
     const segM = segmented({ value: 'ac', options: [{ value: 'ac', label: 'Wechselspannung ~' }, { value: 'dc', label: 'Gleichspannung =' }], onChange: v => { S.mode = v; sAC.hidden = v !== 'ac'; sDC.hidden = v !== 'dc'; } });
     const sAC = slider({ label: 'Stelltrafo U_eff', min: 0, max: 230, step: 1, value: S.Uac, unit: 'V', digits: 0, onInput: v => { S.Uac = v; } });
@@ -209,10 +213,20 @@ export default {
       chIH.set([{ color: '#f2ac74', points: r.map(p => [p[0] * 1000, p[1]]) }, ...(th ? [{ color: '#ffd27a', mode: 'dot', points: [[th * 1000, r[r.length - 1][2] / RC_H / 2]] }] : [])]);
       resIH.innerHTML = th ? `<div><span>Halbwertszeit des Stromanstiegs</span><br><b>T½ = ${fmt(th * 1000, 1)} ms → L = ${fmt(RC_H * th / Math.LN2 * 1000, 0)} mH</b></div><div><span>95 % erreicht nach</span><br><b>${fmt(3 * LC_H / RC_H * 1000, 0)} ms</b></div>` : '<span>Taster drücken: Der Strom nach dem Einschalten wird aufgezeichnet.</span>';
     }
-    messwerte.append(el('h3', { style: 'margin:0 0 10px' }, 'Grundversuch: hängender Ring'),
-      el('div', { class: 'chartbox' }, el('h4', {}, 'Spulenstrom nach dem Einschalten'), figIH, resIH,
-        csvTools(() => ({ meta: ['Thomson-Ring Grundversuch, Spulenstrom', `R = ${RC_H} Ohm`], columns: [{ key: 't', label: 't in s' }, { key: 'i', label: 'I in A' }], rows: S.irecShow.map(([t, i]) => ({ t, i })) }), 'thomson_spulenstrom')),
-      el('div', { style: 'height:10px' }), tblH, el('h3', { style: 'margin:22px 0 10px' }, 'Variante senkrechter Kern'));
+    const reihe = beobachtungsreihe({
+      titel: 'Was macht der hängende Ring?', frage: 'Erst vermuten, dann den Taster drücken und genau hinsehen. Die Zeitlupe hilft.',
+      antworten: [{ value: 'ab', label: 'bewegt sich von der Spule weg' }, { value: 'an', label: 'bewegt sich zur Spule hin' }, { value: 'ruhe', label: 'keine Kraft, bleibt oder kehrt in Ruhelage zurück' }],
+      faelle: [
+        { id: 'ein', text: 'Strom einschalten, geschlossener Ring', tun: () => stelle('al', 1), warum: 'Der Fluss im Ring nimmt zu. Der induzierte Strom wirkt der Zunahme entgegen.' },
+        { id: 'konst', text: 'Strom fließt gleichmäßig weiter (Taster gedrückt lassen)', tun: () => stelle('al', 1), warum: 'Der Fluss ändert sich nicht mehr, es wird nichts induziert.' },
+        { id: 'aus', text: 'Strom ausschalten, wenn der Ring wieder ruht', tun: () => stelle('al', 1), warum: 'Der Fluss nimmt ab. Der induzierte Strom fließt jetzt anders herum.' },
+        { id: 'pol', text: 'Akku umpolen und einschalten', tun: () => stelle('al', -1), warum: 'Spulenstrom und Ringstrom kehren sich beide um, die Kraft bleibt gleich.' },
+        { id: 'slit', text: 'geschlitzten Ring verwenden und einschalten', tun: () => stelle('slit', 1), warum: 'Es gibt eine Spannung, aber der Strom kann nicht im Kreis fließen.' }],
+      regel: { text: ['Ein Strom im Ring entsteht nur, wenn sich der magnetische Fluss durch den Ring ', { opt: ['ändert', 'nicht ändert'], ok: 0 }, ' und der Ring ', { opt: ['geschlitzt', 'geschlossen'], ok: 1 }, ' ist. Der induzierte Strom wirkt seiner Ursache ', { opt: ['entgegen', 'verstärkend'], ok: 0 }, ' (Lenz’sche Regel). Nimmt der Fluss zu, wird der Ring ', { opt: ['angezogen', 'abgestoßen'], ok: 1 }, ', nimmt er ab, wird der Ring ', { opt: ['angezogen', 'abgestoßen'], ok: 0 }, '.'] }
+    });
+    function stelle(r, pol) { if (!H()) { segA.set('h'); setSetup('h'); } press(false); S.I = 0; S.ring = r; segR.set(r); S.pol = pol; segPo.set(pol); S.Ub = 12; sUB.set(12); resetRing(); S.phase = 0; }
+    messwerte.append(reihe.el, vertiefung('Vertiefung: Spulenstrom und Auslenkung messen', 'Ist das Feld schon aufgebaut, wenn der Ring umkehrt?',
+      el('div', { class: 'chartbox' }, el('h4', {}, 'Spulenstrom nach dem Einschalten'), figIH, resIH), el('div', { style: 'height:10px' }), tblH));
     drawIH();
     function takeH() {
       if (S.tTurn == null) { toast('Erst den Taster drücken und den Umkehrpunkt abwarten.'); return; }
@@ -228,12 +242,12 @@ export default {
     const figA = el('div', { class: 'fig' }), figD = el('div', { class: 'fig' });
     const chA = new Chart(figA, { xlabel: 'U_eff in V', ylabel: 'Schwebehöhe in cm' }), chD = new Chart(figD, { xlabel: 'U in V', ylabel: 'Sprunghöhe in cm' });
     const resA = el('div', { class: 'result' }), resD = el('div', { class: 'result' });
-    messwerte.append(
+    messwerte.append(vertiefung('Variante senkrechter Kern: Schwebehöhe und Sprunghöhe messen', 'Messreihe',
       el('div', { class: 'data' },
         el('div', { class: 'chartbox' }, el('h4', {}, 'Wechselspannung: Schwebehöhe'), figA, resA,
           csvTools(() => ({ meta: ['Thomsonscher Ringversuch'], columns: [{ key: 'mode', label: 'Spannung' }, { key: 'ringN', label: 'Ring' }, { key: 'U', label: 'U in V' }, { key: 'h', label: 'Hoehe in m' }], rows }), 'thomson_messreihe')),
         el('div', { class: 'chartbox' }, el('h4', {}, 'Gleichspannung: Sprunghöhe beim Einschalten'), figD, resD)),
-      el('div', { style: 'height:14px' }), tbl);
+      el('div', { style: 'height:14px' }), tbl));
     const RC = { al: '#cfd6dc', cu: '#f2ac74', cold: '#86dcff', slit: '#888' };
     function redraw() {
       tbl.render(rows);
@@ -529,7 +543,7 @@ export default {
     function stepH() {
       const rg = ring();
       if (S.on && !S.onStep) { S.tOn = S.t; S.irec = []; } S.onStep = S.on;
-      S.I += ((S.on ? S.Ub : 0) - RC_H * S.I) / LC_H * DT;
+      S.I += ((S.on ? S.pol * S.Ub : 0) - RC_H * S.I) / LC_H * DT;
       const d = D0 + S.z, Mz = M0H * Math.exp(-d / LAMH), Psi = Mz * S.I, dPsi = (Psi - S.Psi) / DT; S.Psi = Psi;
       const R = Rr();
       if (R === Infinity) S.Ir = 0; else S.Ir += (-dPsi - R * S.Ir) / L_R * DT;
@@ -539,16 +553,16 @@ export default {
       S.v += (S.F / rg.m - G / LP * S.z - 0.3 * S.v) * DT; S.z += S.v * DT;
       if (S.z < -0.009) { S.z = -0.009; S.v = -0.3 * S.v; }
       S.t += DT;
-      if (S.on && S.irec.length < 400 && S.t - S.tOn >= S.irec.length * 0.001) S.irec.push([S.t - S.tOn, S.I, S.Ub]);
+      if (S.on && S.irec.length < 400 && S.t - S.tOn >= S.irec.length * 0.001) S.irec.push([S.t - S.tOn, S.I * S.pol, S.Ub]);
     }
     function phases() {
       if (S.on && !S.onPrev) { S.phase = 1; S.xmax = 0; S.tTurn = null; }
       if (!S.on && S.onPrev) { S.offAt = S.t; S.phase = 4; }
       S.onPrev = S.on;
       if (S.on) {
-        if (S.phase === 1) { if (S.z > S.xmax) S.xmax = S.z; if (S.v <= 0 && S.t - S.tOn > 0.02) { S.tTurn = S.t - S.tOn; S.phase = S.xmax > 0.001 ? 2 : 3; } }
-        else if (S.phase === 2 && S.z < 0.002 && Math.abs(S.v) < 0.005) S.phase = 3;
-      } else if (S.phase === 4 && S.t - S.offAt > 0.05 && S.v >= 0) S.phase = 5;
+        if (S.phase === 1) { if (S.z > S.xmax) S.xmax = S.z; if (S.v <= 0 && S.t - S.tOn > 0.02) { S.tTurn = S.t - S.tOn; S.phase = S.xmax > 0.001 ? 2 : 3; if (S.ring === 'slit') { if (S.Ub > 2) reihe.melde('slit', 'ruhe'); } else if (S.phase === 2) reihe.melde(S.pol < 0 ? 'pol' : 'ein', 'ab'); } }
+        else if (S.phase === 2 && S.t - S.tOn > S.tTurn + 0.6) { reihe.melde('konst', 'ruhe'); if (S.z < 0.002 && Math.abs(S.v) < 0.005) S.phase = 3; }
+      } else if (S.phase === 4 && S.t - S.offAt > 0.05 && S.v >= 0) { S.phase = 5; if (S.ring !== 'slit' && S.z < -0.001) reihe.melde('aus', 'an'); }
       if (S.irec.length && (S.irec.length >= 400 || !S.on) && S.irec !== S.irecDone) { S.irecDone = S.irec; S.irecShow = S.irec.slice(); drawIH(); }
     }
     function step() {

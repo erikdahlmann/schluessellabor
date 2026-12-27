@@ -7,6 +7,7 @@
 //  Modell: magnetischer Fluss im Kern, Streufluss ohne Joch, Zeitverläufe.
 // ============================================================================
 import { viewHost } from '../js/lib/views.js';
+import { zuordnung } from '../js/lib/beobachten.js';
 
 const W = 2 * Math.PI * 50;
 const CORE = { yoke: { AL: 15e-6, k: 0.985 }, open: { AL: 0.7e-6, k: 0.5 } };
@@ -165,9 +166,12 @@ export default {
     messwerte.append(
       el('div', { class: 'data' },
         el('div', { class: 'chartbox' }, el('h4', {}, 'Spannungsübersetzung (unbelastet)'), figU, resU,
-          csvTools(() => ({ meta: ['Transformator, 50 Hz'], columns: [{ key: 'N1', label: 'N1' }, { key: 'N2', label: 'N2' }, { key: 'yoke', label: 'Joch' }, { key: 'load', label: 'Verbraucher' }, { key: 'U1', label: 'U1 in V' }, { key: 'I1', label: 'I1 in A' }, { key: 'U2', label: 'U2 in V' }, { key: 'I2', label: 'I2 in A' }], rows }), 'transformator_messreihe')),
+          csvTools(() => ({ meta: ['Transformator, 50 Hz'], columns: [{ key: 'N1', label: 'N1' }, { key: 'N2', label: 'N2' }, { key: 'yoke', label: 'Joch' }, { key: 'load', label: 'Verbraucher' }, { key: 'U1', label: 'U1 in V' }, { key: 'I1', label: 'I1 in A' }, { key: 'U2', label: 'U2 in V' }, { key: 'I2', label: 'I2 in A' }], rows }), 'transformator_messreihe', { datei: false })),
         el('div', { class: 'chartbox' }, el('h4', {}, 'Stromübersetzung (belastet mit 1 Ω oder 10 Ω)'), figI, resI)),
-      el('div', { style: 'height:14px' }), tbl);
+      el('div', { style: 'height:14px' }), tbl,
+      zuordnung({ titel: 'Was macht der Transformator?', info: 'Prüft jede Zeile mit eigenen Messwerten.', zeilen: [
+        { text: 'Doppelt so viele Windungen auf der Sekundärseite: U₂ ist', opt: ['halb so groß', 'gleich', 'doppelt so groß'], ok: 2 }, { text: 'Bei höherer Spannung U₂ ist die Stromstärke I₂ gegenüber I₁', opt: ['größer', 'kleiner'], ok: 1, warum: 'Die Leistung bleibt fast gleich: U₁·I₁ ≈ U₂·I₂.' },
+        { text: 'Ohne Joch ist U₂', opt: ['kleiner', 'größer', 'gleich'], ok: 0, warum: 'Ein Teil des Flusses geht an der zweiten Spule vorbei.' }, { text: 'Mit Gleichspannung wäre U₂', opt: ['null', 'genauso groß'], ok: 0, warum: 'Ohne Änderung des Flusses gibt es keine Induktion.' }] }));
     function redraw() {
       tbl.render(rows);
       const fitSet = (pts, col) => { const f = pts.length >= 2 ? fit.propFit(pts.map(p => p[0]), pts.map(p => p[1])) : null; return f; };

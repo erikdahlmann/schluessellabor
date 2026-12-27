@@ -26,7 +26,7 @@ export async function saveCSV(filename, text) {
   try {
     const a = el('a', { href: URL.createObjectURL(new Blob([data], { type: 'text/csv;charset=utf-8' })), download: filename });
     document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-    toast('CSV-Download gestartet. Falls nichts passiert: „CSV anzeigen“ nutzen.');
+    toast('CSV-Download gestartet. Falls nichts passiert: „Tabelle kopieren“ nutzen.');
   } catch { showCSV(filename, text); }
 }
 
@@ -41,16 +41,17 @@ export function showCSV(filename, text) {
   document.body.append(m);
 }
 
-// Werkzeugleiste: [CSV speichern] [CSV anzeigen] [Format]
-export function csvTools(getData, baseName) {
-  let de = true;
-  const fmtSel = el('select', { 'aria-label': 'CSV-Format', style: 'width:auto;min-height:36px' },
-    el('option', { value: 'de' }, 'Excel (DE): ; und ,'), el('option', { value: 'int' }, 'International: , und .'));
-  fmtSel.addEventListener('change', () => { de = fmtSel.value === 'de'; });
-  const build = () => { const d = getData(); if (!d.rows.length) { toast('Noch keine Daten vorhanden.'); return null; } return toCSV(d.columns, d.rows, { de, meta: d.meta || [] }); };
+// Werkzeugleiste: Tabelle kopieren (zum Einfügen in Numbers, Excel, GeoGebra) oder als CSV-Datei
+// datei: false bei kurzen, von Hand aufgenommenen Tabellen: Da reicht Kopieren.
+export function csvTools(getData, baseName, { datei = true } = {}) {
+  const daten = () => { const d = getData(); if (!d.rows.length) { toast('Noch keine Daten vorhanden.'); return null; } return d; };
   const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+  const kopieren = async () => {
+    const d = daten(); if (!d) return; const z = v => typeof v === 'number' ? (Number.isFinite(v) ? String(+v.toPrecision(8)).replace('.', ',') : '') : String(v ?? '');
+    const t = [d.columns.map(c => c.label).join('\t'), ...d.rows.map(r => d.columns.map(c => z(r[c.key])).join('\t'))].join('\n');
+    try { await navigator.clipboard.writeText(t); toast('Tabelle kopiert. Jetzt in Numbers, Excel oder GeoGebra einfügen.'); } catch { showCSV(baseName, t); }
+  };
   return el('div', { class: 'toolbar' },
-    el('button', { class: 'btn small primary', type: 'button', onclick: () => { const t = build(); if (t) saveCSV(`${baseName}_${stamp()}.csv`, t); } }, 'CSV exportieren'),
-    el('button', { class: 'btn small', type: 'button', onclick: () => { const t = build(); if (t) showCSV(`${baseName}.csv`, t); } }, 'CSV anzeigen / kopieren'),
-    fmtSel);
+    el('button', { class: 'btn small', type: 'button', onclick: kopieren }, 'Tabelle kopieren'),
+    !datei ? null : el('button', { class: 'btn small', type: 'button', title: 'Semikolon und Dezimalkomma, öffnet direkt in Excel und Numbers', onclick: () => { const d = daten(); if (d) saveCSV(`${baseName}_${stamp()}.csv`, toCSV(d.columns, d.rows, { meta: d.meta || [] })); } }, 'Als CSV-Datei'));
 }

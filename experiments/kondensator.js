@@ -4,6 +4,7 @@
 //  Sensor-Interface (Spannung parallel zu C, Strom in Reihe).
 // ============================================================================
 import { viewHost } from '../js/lib/views.js';
+import { zuordnung } from '../js/lib/beobachten.js';
 const R_VALUES = [1e3, 2.2e3, 4.7e3, 10e3, 22e3, 47e3, 100e3];
 const C_VALUES = [100e-6, 220e-6, 470e-6, 1000e-6, 2200e-6, 4700e-6];
 const R_LEAK = 2.0e6;      // Leckwiderstand Elko (vereinfacht)
@@ -170,6 +171,7 @@ export default {
 <li>Mit „Automatisch starten“ beginnt die Aufzeichnung beim Umlegen des Schalters. Schalter auf <b>Laden</b> legen.</li>
 <li>Nach etwa 5 <i>τ</i> ist der Kondensator praktisch voll geladen: Messung stoppen bzw. automatisch enden lassen.</li>
 <li>Schalter auf <b>Entladen</b> legen – die zweite Messreihe startet. Beide Vorgänge auswerten.</li>
+<li>Auf Q(U) umschalten: Die Steigung ist die Kapazität, das Dreieck unter der Geraden die gespeicherte Energie.</li>
 <li>Variation: <i>R</i> bzw. <i>C</i> verändern, je eine Messreihe aufnehmen und die Zeitkonstanten vergleichen.</li>
 </ol>
 <div class="callout">Bei großen Zeitkonstanten (z. B. 4700 µF · 100 kΩ ≈ 8 min) hilft der Zeitraffer. Die Messwerte werden weiterhin mit der eingestellten Abtastrate in Versuchszeit erfasst.</div>`,
@@ -247,7 +249,7 @@ export default {
     controls.append(gP, gB, gS, gM, gD);
 
     // ---- Messwerte-Panel ----
-    const chartSel = segmented({ value: 'U', options: [{ value: 'U', label: 'U(t)' }, { value: 'I', label: 'I(t)' }, { value: 'ln', label: 'ln|I|' }, { value: 'Q', label: 'Q(t)' }], onChange: v => { view = v; redraw(); } });
+    const chartSel = segmented({ value: 'U', options: [{ value: 'U', label: 'U(t)' }, { value: 'I', label: 'I(t)' }, { value: 'ln', label: 'ln|I|' }, { value: 'Q', label: 'Q(t)' }, { value: 'QU', label: 'Q(U)' }], onChange: v => { view = v; redraw(); } });
     let view = 'U';
     const fig = el('div', { class: 'fig' });
     const resBox = el('div', { class: 'result' });
@@ -265,9 +267,10 @@ export default {
       const { R, C } = real();
       toast(`Tatsächlich verbaut: R = ${fmt(R / 1e3, 2)} kΩ, C = ${fmt(C * 1e6, 0)} µF (Aufdruck ${uF(S.Cn)})`, 6000);
     });
+    const quInfo = el('div', { class: 'result', hidden: true });
     messwerte.append(
       el('div', { class: 'data' },
-        el('div', { class: 'chartbox' }, el('h4', {}, el('span', { class: 'cht' }, 'Aktuelle Messreihe'), chartSel), fig, resBox,
+        el('div', { class: 'chartbox' }, el('h4', {}, el('span', { class: 'cht' }, 'Aktuelle Messreihe'), chartSel), fig, quInfo, resBox,
           csvTools(() => ({
             meta: shown ? [`Auf-/Entladevorgang Kondensator – ${shown.typ}`, `U0 = ${shown.U0} V; R (Aufdruck) = ${shown.R} Ohm; C (Aufdruck) = ${shown.Cn * 1e6} uF; dt = ${shown.dt} s`] : [],
             columns: [{ key: 't', label: 't in s' }, { key: 'U', label: 'U_C in V' }, { key: 'I', label: 'I in mA' }],
@@ -276,8 +279,11 @@ export default {
         el('div', {},
           el('h3', { style: 'margin-bottom:10px' }, 'Übersicht aller Messreihen'), runTable,
           el('div', { style: 'height:12px' }),
-          csvTools(() => ({ columns: [{ key: 'typ', label: 'Vorgang' }, { key: 'U0', label: 'U0 in V' }, { key: 'R', label: 'R in Ohm' }, { key: 'Cn', label: 'C Aufdruck in F' }, { key: 'tau', label: 'tau in s' }, { key: 'Ctau', label: 'C=tau/R in F' }, { key: 'Qint', label: 'Q in C' }, { key: 'CQ', label: 'C=Q/dU in F' }], rows: runs }), 'kondensator_uebersicht'),
-          revealBtn)));
+          csvTools(() => ({ columns: [{ key: 'typ', label: 'Vorgang' }, { key: 'U0', label: 'U0 in V' }, { key: 'R', label: 'R in Ohm' }, { key: 'Cn', label: 'C Aufdruck in F' }, { key: 'tau', label: 'tau in s' }, { key: 'Ctau', label: 'C=tau/R in F' }, { key: 'Qint', label: 'Q in C' }, { key: 'CQ', label: 'C=Q/dU in F' }], rows: runs }), 'kondensator_uebersicht', { datei: false }),
+          revealBtn)),
+      zuordnung({ titel: 'Kurven deuten', zeilen: [
+        { text: 'Direkt nach dem Umschalten auf „Laden“ ist die Stromstärke', opt: ['null', 'am größten'], ok: 1, warum: 'Der Kondensator ist noch leer, die ganze Spannung liegt am Widerstand.' }, { text: 'Doppelter Widerstand: Das Laden dauert', opt: ['halb so lange', 'gleich lange', 'doppelt so lange'], ok: 2, warum: 'τ = R·C' },
+        { text: 'Die Fläche unter der I(t)-Kurve ist', opt: ['die Ladung', 'die Energie', 'die Kapazität'], ok: 0 }, { text: 'Doppelte Ladespannung: Die gespeicherte Energie ist', opt: ['doppelt so groß', 'viermal so groß'], ok: 1, warum: 'Q und U verdoppeln sich beide.' }] }));
 
     function redraw() {
       const d = shown?.data || [];
@@ -287,6 +293,13 @@ export default {
       if (view === 'I') { pts = d.map(p => [p[0], p[2] * 1e3]); ylabel = 'I in mA'; if (shown?.fitI) fits.push({ f: t => shown.sign * shown.fitI.f(t) * 1e3, color: '#ab93ff', name: 'Exponentialfit' }); }
       if (view === 'ln') { pts = d.filter(p => Math.abs(p[2]) > I0 * 0.01).map(p => [p[0], Math.log(Math.abs(p[2]) / I0)]); ylabel = 'ln(|I|/I₀)'; if (shown?.fitI) fits.push({ f: t => Math.log(shown.fitI.A / I0) - t / shown.fitI.tau, color: '#ab93ff', name: 'Ausgleichsgerade' }); }
       if (view === 'Q') { let Q = 0; pts = d.map((p, i) => { if (i) Q += 0.5 * (p[2] + d[i - 1][2]) * (p[0] - d[i - 1][0]); return [p[0], Q * 1e3]; }); ylabel = 'Q in mC'; }
+      chart.o.xlabel = view === 'QU' ? 'U_C in V' : 't in s'; quInfo.hidden = view !== 'QU';
+      if (view === 'QU') {
+        // Ladung auf den Platten: beim Laden aufaddiert, beim Entladen von der Gesamtladung abgezogen
+        ylabel = 'Q in mC'; let f = 0; const F = d.map((p, i) => { if (i) f += 0.5 * Math.abs(p[2] + d[i - 1][2]) * (p[0] - d[i - 1][0]); return f; }), faellt = d.length && d[0][1] > d.at(-1)[1], C = shown?.CQ || 0, rest = d.length ? C * Math.min(d[0][1], d.at(-1)[1]) : 0;
+        pts = d.map((p, i) => [p[1], (faellt ? f - F[i] + rest : F[i] + rest) * 1e3]); const um = Math.max(0, ...pts.map(p => p[0])), qm = Math.max(0, ...pts.map(p => p[1]));
+        if (pts.length > 5) { const g = fit.propFit(pts.map(p => p[0]), pts.map(p => p[1])); if (g) fits.push({ f: g.f, color: '#ab93ff', name: 'Q = C·U' }); quInfo.innerHTML = `<div><span>Steigung = Kapazität</span><br><b>C = ${fmt(g ? g.a * 1e3 : 0, 0)} µF</b></div><div><span>Dreieck unter der Geraden = gespeicherte Energie</span><br><b>E = ½·Q·U = ${fmt(0.5 * um * qm, 2)} mJ</b></div>`; } else quInfo.innerHTML = '<span>Erst eine Messreihe aufnehmen.</span>';
+      }
       chart.o.ylabel = ylabel; chart.o.includeZero = view !== 'ln';
       chart.set([{ points: pts, color: view === 'U' ? '#86dcff' : '#f2ac74', name: shown ? shown.typ : '' }], fits);
     }

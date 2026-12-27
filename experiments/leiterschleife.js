@@ -6,6 +6,7 @@
 //  Geschlossene Schleife: I = U/R, Bremskraft F = N·B·l·I·w (Lenz).
 // ============================================================================
 import { viewHost } from '../js/lib/views.js';
+import { beobachtungsreihe, vertiefung } from '../js/lib/beobachten.js';
 
 const D = 0.10, XF0 = -D / 2, XF1 = D / 2;         // Feldbereich in m
 const POLE_H = 0.12, X_START = -0.20, R_CLOSED = 1.0;
@@ -73,6 +74,7 @@ export default {
 <h3>Durchführung</h3>
 <ol>
 <li>Wagen mit dem Motor durch das Feld fahren lassen. Die Aufnahme startet von selbst. Den Verlauf von U(t) beschreiben und den drei Phasen (Eintritt, ganz im Feld, Austritt) zuordnen.</li>
+<li><b>Kurve zum Vergleich behalten</b>, dann doppelt so schnell fahren. Vergleicht Höhe, Breite und Fläche der beiden Kurven.</li>
 <li>Den Auswertebereich (Anfang, Ende) auf den Abschnitt mit konstanter Spannung beim Eintritt legen. <b>Messwert übernehmen</b> speichert den Mittelwert Ū und die Fläche unter der Kurve.</li>
 <li>Für mindestens vier Geschwindigkeiten wiederholen. Danach Windungszahl, Höhe l und Feldstärke B einzeln verändern.</li>
 <li>Die lange Schleife (14 cm) verwenden. Warum gibt es jetzt keinen Abschnitt ohne Spannung?</li>
@@ -171,15 +173,27 @@ export default {
     const chR = new Chart(figR, { xlabel: 't in s', ylabel: 'U in mV', includeZero: true });
     const chV = new Chart(figV, { xlabel: 'v in m/s', ylabel: 'Ū in mV' }), chT = new Chart(figT, { xlabel: 'N·B·l·v in mV', ylabel: 'Ū in mV' });
     const resV = el('div', { class: 'result' }), resT = el('div', { class: 'result' });
-    messwerte.append(
-      el('div', { class: 'chartbox' }, el('h4', {}, 'Letzte Aufnahme U(t) mit Auswertebereich'), figR,
-        csvTools(() => ({ meta: ['Leiterschleife, letzte Aufnahme', `N = ${S.N}, l = ${S.l} m, B = ${S.B} T`], columns: [{ key: 't', label: 't in s' }, { key: 'u', label: 'U in V' }], rows: S.rec.map(([t, u]) => ({ t, u })) }), 'leiterschleife_aufnahme')),
-      el('div', { style: 'height:14px' }),
+    // Beobachtungsreihe: Lage der Schleife im Feld und Vorzeichen der Spannung
+    const fahrt = () => { segM.set('motor'); if (S.mode !== 'motor') { S.mode = 'motor'; boxMotor.hidden = false; boxHand.hidden = true; } S.a = 0.06; segA.set(0.06); sV.set(0.05); S.v = 0.05; S.dir = 0; S.x = X_START; motor(1); };
+    const parke = () => { segM.set('hand'); S.mode = 'hand'; S.dir = 0; boxMotor.hidden = true; boxHand.hidden = false; if (S.recOn) stopRec(); S.a = 0.06; segA.set(0.06); S.x = S.hx = -0.02; sX.set(-2); reihe.melde('steht', '0'); };
+    const reihe = beobachtungsreihe({
+      titel: 'Lage der Schleife und Spannung', frage: 'Beobachtet den Wagen und die Kurve U(t) gleichzeitig. Es zählt nur das Vorzeichen.', knopf: 'Langsam durchfahren', antworten: [{ value: '+', label: 'positiv' }, { value: '-', label: 'negativ' }, { value: '0', label: 'null' }],
+      faelle: [{ id: 'ein', text: 'Die Schleife fährt in das Feld hinein', tun: fahrt, warum: 'Die Fläche im Feld wächst, der Fluss nimmt zu.' }, { id: 'drin', text: 'Die Schleife fährt weiter und liegt ganz im Feld', tun: fahrt, warum: 'Die Schleife bewegt sich, aber der Fluss bleibt gleich.' },
+        { id: 'aus', text: 'Die Schleife fährt aus dem Feld heraus', tun: fahrt, warum: 'Die Fläche im Feld wird kleiner, der Fluss nimmt ab.' }, { id: 'steht', text: 'Die Schleife steht halb im Feld still', tun: parke, knopf: 'Halb ins Feld stellen', warum: 'Es ist Fluss vorhanden, aber er ändert sich nicht.' }],
+      regel: { text: ['Eine Spannung entsteht nur, solange sich der magnetische Fluss durch die Schleife ', { opt: ['ändert', 'nicht ändert'], ok: 0 }, '. Bewegt sich die Schleife ganz im homogenen Feld, ist die Spannung ', { opt: ['am größten', 'null'], ok: 1 }, '. Nimmt der Fluss ab statt zu, ', { opt: ['bleibt das Vorzeichen gleich', 'wechselt das Vorzeichen'], ok: 1 }, '. Fährt man doppelt so schnell, ist die Spannung ', { opt: ['doppelt so groß', 'gleich groß', 'halb so groß'], ok: 0 }, ', die Fläche unter der Kurve ', { opt: ['doppelt so groß', 'gleich groß', 'halb so groß'], ok: 1 }, '.'] }
+    });
+    const behalten = [], figP = el('div', { class: 'fig' }), chP = new Chart(figP, { xlabel: 't in s', ylabel: 'Φ in mWb', includeZero: true });
+    messwerte.append(reihe.el,
       el('div', { class: 'data' },
+      el('div', { class: 'chartbox' }, el('h4', {}, 'Spannung U(t)'), figR,
+        el('div', { class: 'toolbar' }, button('Kurve zum Vergleich behalten', () => { if (S.recOn || S.rec.length < 10) { toast('Erst eine Fahrt zu Ende aufnehmen.'); return; } behalten.push({ name: `v = ${fmt(S.recCfg.v, 2)} m/s, N = ${S.recCfg.N}, B = ${fmt(S.recCfg.B, 2)} T`, pts: S.rec.filter((_, i) => i % 2 === 0) }); if (behalten.length > 4) behalten.shift(); S.recVer++; drawRec(); toast('Behalten. Jetzt eine Größe ändern und noch einmal fahren.'); }, 'btn small primary'), button('Vergleich löschen', () => { behalten.length = 0; S.recVer++; drawRec(); })),
+        csvTools(() => ({ meta: ['Leiterschleife, letzte Aufnahme', `N = ${S.N}, l = ${S.l} m, B = ${S.B} T`], columns: [{ key: 't', label: 't in s' }, { key: 'u', label: 'U in V' }], rows: S.rec.map(([t, u]) => ({ t, u })) }), 'leiterschleife_aufnahme')),
+      el('div', { class: 'chartbox' }, el('h4', {}, 'Fluss Φ(t) durch eine Windung'), figP, el('p', { class: 'muted klein' }, 'Beide Kurven haben dieselbe Zeitachse. Wo Φ steigt oder fällt, ist U nicht null.'))),
+      vertiefung('Messreihe: U = N·B·l·v prüfen', 'Mittelwert Ū aus dem Auswertebereich', el('div', { class: 'data' },
         el('div', { class: 'chartbox' }, el('h4', {}, 'Ū über v'), figV, resV,
-          csvTools(() => ({ meta: ['Leiterschleife, Messreihe'], columns: [{ key: 'N', label: 'N' }, { key: 'l', label: 'l in m' }, { key: 'B', label: 'B in T' }, { key: 'v', label: 'v in m/s' }, { key: 'U', label: 'U in V' }, { key: 'A', label: 'Flaeche in V*s' }], rows }), 'leiterschleife_messreihe')),
+          csvTools(() => ({ meta: ['Leiterschleife, Messreihe'], columns: [{ key: 'N', label: 'N' }, { key: 'l', label: 'l in m' }, { key: 'B', label: 'B in T' }, { key: 'v', label: 'v in m/s' }, { key: 'U', label: 'U in V' }, { key: 'A', label: 'Flaeche in V*s' }], rows }), 'leiterschleife_messreihe', { datei: false })),
         el('div', { class: 'chartbox' }, el('h4', {}, 'Ū über N·B·l·v'), figT, resT)),
-      el('div', { style: 'height:14px' }), tbl);
+      el('div', { style: 'height:14px' }), tbl));
     const COLS = ['#f2ac74', '#86dcff', '#7fd6a0', '#c7b6ff', '#ffd27a', '#ff8a7a'];
     function redraw() {
       tbl.render(rows);
@@ -209,7 +223,9 @@ export default {
       const pts = S.rec.filter((_, i) => i % 2 === 0).map(([t, u]) => [t, u * 1000]);
       const a = analyse(), ser = [{ color: '#7dffb8', points: pts }];
       if (a && !S.recOn) { const ys = pts.map(p => p[1]), lo = Math.min(0, ...ys), hi = Math.max(0, ...ys); ser.push({ color: '#ffd27a', points: [[a.t1, lo], [a.t1, hi]] }, { color: '#ffd27a', points: [[a.t2, lo], [a.t2, hi]] }); }
-      chR.set(ser);
+      const C2 = ['#86dcff', '#c7b6ff', '#ffd27a', '#ff8a7a']; if (behalten.length) ser[0].name = 'aktuelle Fahrt';
+      chR.set([...behalten.map((b, i) => ({ color: C2[i], name: b.name, points: b.pts.map(p => [p[0], p[1] * 1000]) })), ...ser]);
+      chP.set([...behalten.map((b, i) => ({ color: C2[i], points: b.pts.map(p => [p[0], p[2] * 1000]) })), { color: '#7dffb8', points: S.rec.filter((_, i) => i % 2 === 0).map(p => [p[0], p[2] * 1000]) }]);
       dRange.set(a ? `${fmt(a.t1, 2)} s … ${fmt(a.t2, 2)} s` : '–'); dMean.set(a ? `${fmt(a.mean * 1000, 1)} mV` : '–'); dInt.set(a ? `${fmt(a.area * 1000, 2)} mV·s` : '–');
     }
     drawRec();
@@ -365,10 +381,11 @@ export default {
         S.vx += (vNow - S.vx) * (S.mode === 'motor' ? 1 : Math.min(1, h * 60));
         S.w = inF(S.x) - inF(S.x - S.a);
         S.U = S.N * S.B * S.l * S.vx * S.w;
+        if (S.recOn && S.dir > 0 && S.vx > 0) { if (S.w > 0) reihe.melde('ein', '+'); else if (S.w < 0) reihe.melde('aus', '-'); else if (inF(S.x) && inF(S.x - S.a)) reihe.melde('drin', '0'); }
         S.I = S.closed ? S.U / R_CLOSED : 0; S.F = -S.N * S.B * S.l * S.I * S.w;
         if (S.recOn) {
           S.recT += h; recAcc += h;
-          if (recAcc >= S.recDt) { recAcc -= S.recDt; S.rec.push([S.recT, S.U + 0.0002 + gauss(0.0004)]); if (S.rec.length === 1) S.recCfg = { N: S.N, l: S.l, B: S.B, v: S.v }; }
+          if (recAcc >= S.recDt) { recAcc -= S.recDt; S.rec.push([S.recT, S.U + 0.0002 + gauss(0.0004), flux(S.x)]); if (S.rec.length === 1) S.recCfg = { N: S.N, l: S.l, B: S.B, v: S.v }; }
           if (S.recT > 30) stopRec();
         }
       }
@@ -376,6 +393,6 @@ export default {
       slow += dt; if (slow > 0.15) { slow = 0; drawRec(); }
     }
     raf = requestAnimationFrame(loop);
-    return { destroy() { cancelAnimationFrame(raf); host.destroy(); chR.destroy(); chV.destroy(); chT.destroy(); } };
+    return { destroy() { cancelAnimationFrame(raf); host.destroy(); chR.destroy(); chP.destroy(); chV.destroy(); chT.destroy(); } };
   }
 };

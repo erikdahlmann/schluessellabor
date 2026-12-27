@@ -1,6 +1,6 @@
 // Kleine UI-Bausteine für Bedienfelder (Netzgerät-Look). Keine Abhängigkeiten.
 export const $ = (s, r = document) => r.querySelector(s);
-export const fmt = (v, d = 2) => Number.isFinite(v) ? v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }) : '–';
+export const fmt = (v, d = 2) => Number.isFinite(v) ? (Math.abs(v) < 0.5 * 10 ** -d ? 0 : v).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }) : '–';
 
 export function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);

@@ -5,6 +5,8 @@
 //  Handspektroskop mit Wellenlängenskala, Cobaltglas als Filter gegen das Na-Gelb.
 // ============================================================================
 import { viewHost } from '../js/lib/views.js';
+import { vertiefung, zuordnung } from '../js/lib/beobachten.js';
+import { bildsammlung, leinwand, lineal } from '../js/lib/foto.js';
 import { lamRGB, rgbStr } from '../js/lib/optik.js';
 
 const HC = 1239.84;                                      // eV·nm
@@ -85,9 +87,9 @@ export default {
 <p>Ein Bunsenbrenner brennt mit nicht leuchtender, blauer Flamme. Ein Magnesiastäbchen wird angefeuchtet, in ein Salz getaucht und in den Rand der Flamme gehalten. Die Flamme wird durch ein Handspektroskop mit Wellenlängenskala betrachtet. Ein Cobaltglas kann vor das Auge gehalten werden.</p>
 <h3>Durchführung</h3>
 <ol>
-<li>Die Salze nacheinander in die Flamme bringen. Farbe der Flamme notieren.</li>
+<li>Die Salze nacheinander in die Flamme bringen. Die Farbe beschreiben und jede Flamme mit <b>In die Farbtafel</b> festhalten.</li>
 <li>Im Spektroskop den Marker auf die hellsten Linien ziehen und <b>Linie übernehmen</b>. Die Wellenlängen mit der Tabelle vergleichen.</li>
-<li>Die unbekannte Probe X untersuchen und das Metall bestimmen.</li>
+<li>Die unbekannte Probe X in die Farbtafel aufnehmen und das Metall durch Vergleichen bestimmen.</li>
 <li>Das Gemisch aus Natrium- und Kaliumsalz untersuchen: Welche Farbe sieht man? Was zeigt das Cobaltglas?</li>
 <li>Strontium, Calcium und Kupfer im Spektroskop mit Natrium vergleichen: Was ist anders?</li>
 </ol>
@@ -139,24 +141,34 @@ ${KEYS.map(k => `<tr><td>${SALTS[k].el}</td><td>${SALTS[k].lines.filter(l => l[1
     gS.append(el('div', { class: 'ctl' }, el('div', { style: 'grid-column:1/-1' }, segS)), cF);
     const gM = group('Spektroskop');
     const dL = display('Marker λ'), dE = display('E = h·c/λ');
-    gM.append(dL, dE, el('div', { class: 'bar' }, button('Linie übernehmen', () => take(), 'btn small primary')));
+    gM.append(dL, dE, el('div', { class: 'bar' }, button('In die Farbtafel', () => tafel.nimm(), 'btn small primary'), button('Linie übernehmen', () => take())));
     controls.append(gS, gM);
 
     const rows = [];
     const tbl = dataTable([{ key: 'smp', label: 'Probe', fmt: v => v }, { key: 'lam', label: 'λ in nm', digits: 1 }, { key: 'E', label: 'E in eV', digits: 2 }, { key: 'id', label: 'passt zu', fmt: v => v }], { onDelete: i => { rows.splice(i, 1); redraw(); } });
     const figS = el('div', { class: 'fig' }), chS = new Chart(figS, { xlabel: 'λ in nm', ylabel: 'Intensität (relativ)', xmin: 400, xmax: 780, includeZero: false, ymin: 0 });
     const resX = el('div', { class: 'result' });
-    messwerte.append(el('div', { class: 'chartbox' }, el('h4', {}, 'Spektrum der aktuellen Flamme'), figS, resX,
-      csvTools(() => ({ meta: ['Flammenfaerbung'], columns: [{ key: 'smp', label: 'Probe' }, { key: 'lam', label: 'lambda in nm' }, { key: 'E', label: 'E in eV' }, { key: 'id', label: 'Zuordnung' }], rows }), 'flammenfaerbung')),
-      el('div', { style: 'height:14px' }), tbl);
+    // Farbtafel: Flamme und Spektrum nebeneinander, mit Wellenlängenskala
+    const tafel = bildsammlung({ name: 'flammenfaerbung', titel: 'Farbtafel', streifen: true, knopf: 'Aktuelle Flamme in die Farbtafel', info: 'Legt für jedes Salz einen Streifen an. Dann lässt sich die unbekannte Probe durch Vergleichen bestimmen. Notiert dazu, wie ihr die Farbe beschreiben würdet.',
+      leer: 'Noch keine Streifen. Bringt ein Salz in die Flamme und nehmt es auf.', aufnehmen: () => {
+        const c = leinwand(1500, 250), g = c.getContext('2d'), sp = leinwand(936, 160); g.fillStyle = '#07090a'; g.fillRect(0, 0, 1500, 250);
+        const hat = S.sample !== 'none', [r, gg, b, a] = flameColor(L()), f = k => hat ? `rgba(${255 * r | 0},${255 * gg | 0},${255 * b | 0},${k})` : `rgba(74,124,255,${k * 0.5})`;
+        g.save(); g.filter = 'blur(7px)'; for (const [w, h, k] of [[62, 215, 0.35 + 0.35 * a], [44, 175, 0.5 + 0.4 * a], [22, 110, 0.8]]) { g.fillStyle = f(k); g.beginPath(); g.moveTo(125, 238); g.bezierCurveTo(125 - w * 1.5, 200, 125 - w * 0.5, 238 - h * 0.7, 125, 238 - h); g.bezierCurveTo(125 + w * 0.5, 238 - h * 0.7, 125 + w * 1.5, 200, 125, 238); g.fill(); } g.restore();
+        drawSpec(sp); g.drawImage(sp, 0, 0, sp.width, sp.height, 260, 14, 1210, 170); lineal(g, 260, 190, 1210, 400, 780, 50, 'nm', { schrift: 22 });
+        return { bild: c, titel: nameOf(S.sample) + (S.filter ? ', durch Cobaltglas' : ''), daten: 'Links die Flamme, rechts das Bild im Handspektroskop.' }; } });
+    const NAMEN = KEYS.map(k => SALTS[k].el);
+    messwerte.append(tafel.el,
+      zuordnung({ titel: 'Was steckt in den Proben?', info: 'Vergleicht die Streifen in der Farbtafel.', zeilen: [
+        { text: 'Probe X enthält', opt: NAMEN, ok: () => KEYS.indexOf(X_KEY), warum: 'Lage und Zahl der Linien stimmen überein.' },
+        { text: 'Beim Gemisch Na + K sieht man mit bloßem Auge fast nur', opt: ['das Gelb von Natrium', 'das Violett von Kalium', 'eine Mischfarbe'], ok: 0, warum: 'Die Natriumlinie überstrahlt alles. Das Cobaltglas hält sie zurück.' },
+        { text: 'Mehr Salz in der Flamme ändert', opt: ['die Lage der Linien', 'nur die Helligkeit der Linien'], ok: 1, warum: 'Die Lage hängt nur von den Energiestufen der Atome ab.' }] }),
+      vertiefung('Vertiefung: Linien ausmessen', 'Wellenlänge und Photonenenergie', el('div', { class: 'chartbox' }, el('h4', {}, 'Spektrum der aktuellen Flamme'), figS, resX), el('div', { style: 'height:14px' }), tbl));
     const identify = lam => { let best = null; for (const k of KEYS) for (const l of SALTS[k].lines) { const d = Math.abs(l[0] - lam) - (l[2] > 1 ? l[2] / 2 : 0); if (!best || d < best.d) best = { d, k, l }; } return best && best.d < 4 ? `${SALTS[best.k].el} (${String(best.l[0]).replace('.', ',')} nm${best.l[2] > 1 ? ', Bande' : ''})` : 'keine bekannte Linie'; };
     function redraw() {
       tbl.render(rows);
       const pts = []; for (let nm = 400; nm <= 780; nm += 1) pts.push([nm, spec(L(), nm)]);
       chS.set([{ color: '#ffd27a', points: pts }, ...(rows.filter(r => r.smpKey === S.sample).length ? [{ color: '#86dcff', mode: 'dot', points: rows.filter(r => r.smpKey === S.sample).map(r => [r.lam, spec(L(), r.lam)]) }] : [])]);
-      const xr = rows.filter(r => r.smpKey === 'x');
-      if (xr.length) { const cnt = {}; for (const r of xr) { const e = r.id.split(' ')[0]; cnt[e] = (cnt[e] || 0) + 1; } const top = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0][0]; resX.innerHTML = `<div><span>Probe X: ${xr.length} Linie(n) vermessen</span><br><b>Vermutung: ${top}</b></div>`; }
-      else resX.innerHTML = '<span>Linien der Probe X vermessen, um das Metall zu bestimmen.</span>';
+      resX.innerHTML = '<span>Marker im Spektroskop auf eine helle Linie ziehen und übernehmen.</span>';
     }
     redraw();
     let lastVer = -1;
@@ -164,8 +176,8 @@ ${KEYS.map(k => `<tr><td>${SALTS[k].el}</td><td>${SALTS[k].lines.filter(l => l[1
       if (S.sample === 'none') { toast('Erst ein Salz in die Flamme bringen.'); return; }
       const I = spec(L(), S.mark); if (I < 0.03) { toast('An dieser Stelle ist keine helle Linie. Marker genauer setzen.'); return; }
       const lam = Math.round(S.mark * 2) / 2;
-      rows.push({ smpKey: S.sample, smp: nameOf(S.sample), lam, E: HC / lam, id: S.sample === 'x' || S.sample === 'mix' || true ? identify(lam) : '' }); redraw();
-      toast(`Übernommen: λ = ${fmt(lam, 1)} nm → ${identify(lam)}`);
+      rows.push({ smpKey: S.sample, smp: nameOf(S.sample), lam, E: HC / lam, id: S.sample === 'x' ? 'selbst vergleichen' : identify(lam) }); redraw();
+      toast(`Übernommen: λ = ${fmt(lam, 1)} nm, E = ${fmt(HC / lam, 2)} eV`);
     }
 
     function drawSpec(cv) {

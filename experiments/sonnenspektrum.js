@@ -6,6 +6,8 @@
 //  Lage auf dem Schirm (1. Ordnung): x = a·tan(arcsin(λ/g))
 // ============================================================================
 import { viewHost } from '../js/lib/views.js';
+import { zuordnung } from '../js/lib/beobachten.js';
+import { leinwand, lineal, speichern } from '../js/lib/foto.js';
 import { lamRGB } from '../js/lib/optik.js';
 
 const G = 1e-3 / 600, A = 1.0;                                         // m
@@ -92,8 +94,8 @@ export default {
 <h3>Durchführung</h3>
 <ol>
 <li>Das Sonnenspektrum beschreiben. Die auffälligsten dunklen Linien suchen.</li>
-<li>Den Marker auf eine dunkle Linie ziehen. Die Lupe hilft beim genauen Setzen. Aus x und a die Wellenlänge berechnen, <b>Linie übernehmen</b>.</li>
-<li>Vergleichsspektren von Natrium und Wasserstoff einblenden. Welche dunklen Linien liegen genau unter hellen Linien der Lampen?</li>
+<li>Den Marker auf eine dunkle Linie ziehen. Die Lupe hilft beim genauen Setzen. Aus x und a die Wellenlänge berechnen, <b>Linie übernehmen</b>. Sie erscheint als Marke in der Spektraltafel.</li>
+<li>In der Spektraltafel vergleichen, welche Stoffe an denselben Stellen helle Linien haben. Dazu auch die Vergleichsspektren von Natrium und Wasserstoff im Aufbau einblenden. Welche dunklen Linien liegen genau unter hellen Linien der Lampen?</li>
 <li>Mit der Lupe die Natrium-Doppellinie D₁/D₂ auflösen.</li>
 <li>Glühlampe statt Sonne: Gibt es dunkle Linien? Dann die Natriumflamme in den Strahl bringen.</li>
 </ol>
@@ -143,18 +145,27 @@ ${FRAUN.slice().sort((a, b) => b[1] - a[1]).map(l => `<tr><td>${l[0]}</td><td>${
     controls.append(gQ, gC, gM);
 
     const rows = [];
-    const tbl = dataTable([{ key: 'x', label: 'x in mm', fmt: v => fmt(v * 1000, 1) }, { key: 'lam', label: 'λ in nm', digits: 1 }, { key: 'id', label: 'Fraunhoferlinie', fmt: v => v }, { key: 'lit', label: 'λ Literatur in nm', digits: 1 }, { key: 'el', label: 'Ursache', fmt: v => v }], { onDelete: i => { rows.splice(i, 1); redraw(); } });
-    const figL = el('div', { class: 'fig' }), resL = el('div', { class: 'result' }); const chL = new Chart(figL, { xlabel: 'λ Literatur in nm', ylabel: 'λ gemessen in nm', includeZero: false });
-    messwerte.append(el('div', { class: 'chartbox' }, el('h4', {}, 'Gemessene über bekannte Wellenlängen'), figL, resL,
-      csvTools(() => ({ meta: ['Sonnenspektrum, Gitter 600/mm, a = 1,00 m'], columns: [{ key: 'x', label: 'x in m' }, { key: 'lam', label: 'lambda in nm' }, { key: 'id', label: 'Linie' }, { key: 'lit', label: 'Literatur in nm' }, { key: 'el', label: 'Ursache' }], rows }), 'sonnenspektrum')),
-      el('div', { style: 'height:14px' }), tbl);
-    function redraw() {
-      tbl.render(rows); const pts = rows.filter(r => r.lit).map(r => [r.lit, r.lam]);
-      const f = pts.length >= 2 ? fit.linFit(pts.map(p => p[0]), pts.map(p => p[1])) : null;
-      chL.set([{ color: '#ffd27a', mode: 'dot', points: pts }], f ? [{ f: f.f, color: '#ab93ff' }] : []);
-      const els = [...new Set(rows.map(r => r.el).filter(e => e && !e.includes('Erd')))];
-      resL.innerHTML = rows.length ? `<div><span>Nachgewiesen in der Sonnenatmosphäre</span><br><b>${els.join(', ') || '–'}</b></div>${f ? `<div><span>Ausgleichsgerade</span><br><b>Steigung ${fmt(f.a, 3)}</b> <span>(ideal 1)</span></div>` : ''}` : '<span>Dunkle Linien vermessen und übernehmen.</span>';
+    const tbl = dataTable([{ key: 'x', label: 'x in mm', fmt: v => fmt(v * 1000, 1) }, { key: 'lam', label: 'λ in nm', digits: 1 }, { key: 'id', label: 'Fraunhoferlinie', fmt: v => v }, { key: 'lit', label: 'λ aus der Tabelle in nm', digits: 1 }], { onDelete: i => { rows.splice(i, 1); redraw(); } });
+    // Spektraltafel: Sonnenspektrum mit den eigenen Marken, darunter die hellen Linien bekannter Stoffe
+    const TAFEL = [['Wasserstoff', [656.3, 486.1, 434.0, 410.2]], ['Helium', [667.8, 587.6, 501.6, 492.2, 471.3, 447.1]], ['Natrium', [589.0, 589.6]], ['Magnesium', [518.4, 517.3, 516.7]], ['Eisen (Auswahl)', [438.4, 430.8, 527.0, 495.8]], ['Quecksilber', [404.7, 435.8, 546.1, 577.0, 579.1]], ['O₂ in der Luft (dunkel)', [759.4, 686.7, 627.7]]];
+    const tcv = leinwand(1600, 640);
+    function malTafel() {
+      const g = tcv.getContext('2d'), L = 270, W = 1300, X = nm => L + (nm - 395) / 380 * W; g.fillStyle = '#07090a'; g.fillRect(0, 0, 1600, 640);
+      const vals = []; for (let i = 0; i < W; i++) vals.push(intensity(395 + 380 * i / W, 'sun')); const mx = Math.max(...vals);
+      for (let i = 0; i < W; i++) { const [r, gg, b] = lamRGB(395 + 380 * i / W), v = Math.min(1, vals[i] / mx * 1.25); g.fillStyle = `rgb(${r * v | 0},${gg * v | 0},${b * v | 0})`; g.fillRect(L + i, 56, 1, 110); }
+      g.font = '600 24px "IBM Plex Sans", Helvetica, sans-serif'; g.textBaseline = 'middle'; g.fillStyle = '#ece6dc'; g.fillText('Sonne', 20, 111);
+      TAFEL.forEach(([n, li], j) => { const y = 188 + j * 54; g.fillStyle = '#ece6dc'; g.font = '500 21px "IBM Plex Sans", Helvetica, sans-serif'; g.fillText(n, 20, y + 20);
+        const dunkel = n.includes('dunkel'); if (dunkel) for (let i = 0; i < W; i++) { const [r, gg, b] = lamRGB(395 + 380 * i / W); g.fillStyle = `rgb(${r * 0.7 | 0},${gg * 0.7 | 0},${b * 0.7 | 0})`; g.fillRect(L + i, y, 1, 40); } else { g.fillStyle = '#12161a'; g.fillRect(L, y, W, 40); }
+        for (const nm of li) { const [r, gg, b] = lamRGB(nm); g.fillStyle = dunkel ? '#07090a' : `rgb(${Math.min(255, r + 40)},${Math.min(255, gg + 40)},${Math.min(255, b + 40)})`; g.fillRect(X(nm) - 1.5, y, 3, 40); } });
+      g.textAlign = 'center'; g.font = '500 18px "IBM Plex Sans", Helvetica, sans-serif'; for (const r of rows) { g.strokeStyle = g.fillStyle = '#ffd27a'; g.setLineDash([5, 5]); g.beginPath(); g.moveTo(X(r.lam), 38); g.lineTo(X(r.lam), 560); g.stroke(); g.setLineDash([]); g.fillText(fmt(r.lam, 1), Math.max(L + 30, Math.min(1560, X(r.lam))), 24); } g.textAlign = 'left';
+      lineal(g, L, 580, W, 395, 775, 50, 'nm', { schrift: 22 });
     }
+    const JA = ['auf der Sonne', 'in der Lufthülle der Erde', 'nicht nachgewiesen'];
+    messwerte.append(el('section', { class: 'chartbox albumbox' }, el('h4', {}, 'Spektraltafel'), el('p', { class: 'klein' }, 'Setzt den Marker auf eine dunkle Linie der Sonne und übernehmt sie. Sie erscheint hier als gestrichelte Marke. Bei welchem Stoff liegen helle Linien an derselben Stelle?'), el('div', { class: 'album streifen' }, el('figure', { style: 'display:block' }, tcv)), el('div', { class: 'toolbar', style: 'margin-top:12px' }, button('Tafel als Bild speichern', () => speichern(tcv, 'sonnenspektrum_tafel')))),
+      zuordnung({ titel: 'Wo gibt es diese Stoffe?', info: 'Ein Stoff gilt erst als nachgewiesen, wenn alle seine starken Linien im Sonnenspektrum dunkel sind.', opt: JA, zeilen: [
+        { text: 'Wasserstoff', ok: 0, warum: 'Alle vier sichtbaren Linien sind da.' }, { text: 'Natrium', ok: 0, warum: 'Die Doppellinie D liegt genau an der richtigen Stelle.' }, { text: 'Magnesium', ok: 0 }, { text: 'Quecksilber', ok: 2, warum: 'An diesen Stellen ist das Sonnenspektrum hell.' },
+        { text: 'Sauerstoff (O₂)', ok: 1, warum: 'Diese Linien werden stärker, wenn die Sonne tief steht und das Licht einen längeren Weg durch die Luft hat.' }] }), tbl);
+    function redraw() { tbl.render(rows); malTafel(); }
     redraw();
     function take() {
       const lam = lamOfX(S.x);
@@ -162,7 +173,7 @@ ${FRAUN.slice().sort((a, b) => b[1] - a[1]).map(l => `<tr><td>${l[0]}</td><td>${
       let best = null; for (const L of FRAUN) { const d = Math.abs(L[1] - lam); if (!best || d < best.d) best = { d, L }; }
       const ok = best && best.d < 1.6;
       rows.push({ x: S.x, lam, id: ok ? best.L[0] : '?', lit: ok ? best.L[1] : null, el: ok ? best.L[4] : '' }); redraw();
-      toast(ok ? `Übernommen: λ = ${fmt(lam, 1)} nm → ${best.L[0]}-Linie (${best.L[4]})` : `Übernommen: λ = ${fmt(lam, 1)} nm, keine der großen Fraunhoferlinien`);
+      toast(ok ? `Übernommen: λ = ${fmt(lam, 1)} nm → ${best.L[0]}-Linie. Unten in der Spektraltafel vergleichen.` : `Übernommen: λ = ${fmt(lam, 1)} nm, keine der großen Fraunhoferlinien`);
     }
 
     function paint(cv, n0, n1, src, gain = 1) {
@@ -256,6 +267,6 @@ ${FRAUN.slice().sort((a, b) => b[1] - a[1]).map(l => `<tr><td>${l[0]}</td><td>${
     let raf = 0, slow = 0, last = performance.now();
     function loop(now) { raf = requestAnimationFrame(loop); slow += (now - last) / 1000; last = now; if (slow > 0.2) { slow = 0; dX.set(`${fmt(S.x * 1000, 1)} mm`); dLm.set(`${fmt(lamOfX(S.x), 1)} nm`); } }
     raf = requestAnimationFrame(loop);
-    return { destroy() { cancelAnimationFrame(raf); host.destroy(); chL.destroy(); } };
+    return { destroy() { cancelAnimationFrame(raf); host.destroy();  } };
   }
 };

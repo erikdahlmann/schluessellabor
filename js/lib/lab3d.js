@@ -91,13 +91,16 @@ export async function createLab(stage, opts = {}) {
     camera.position.copy(frei); wacht(roh);
   }
   raf = requestAnimationFrame(loop);
+  // Foto der Ansicht: sofort neu zeichnen und kopieren (der Bildpuffer ist danach leer)
+  function foto() { flug = 1; camera.updateMatrixWorld(); bank.rendern(camera); post.rendern(scene, camera, performance.now() / 1000); const q = renderer.domElement, c = document.createElement('canvas'); c.width = q.width; c.height = q.height; c.getContext('2d').drawImage(q, 0, 0); return c; }
+  const buehne = stage.closest('.stage'); if (buehne) buehne.lab3d = { foto, camera, controls };
   // Test-Hook (?debug): Rechenzeit je Bild in ms, mit Warten auf die Grafikkarte
   if (/[?&]debug/.test(location.search)) window.slLab = { messen(n = 20) { const gl = renderer.getContext(), px = new Uint8Array(4), z = () => { bank.rendern(camera); post.rendern(scene, camera, 0); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }; z(); const t = performance.now(); for (let i = 0; i < n; i++) z(); return { ms: (performance.now() - t) / n, tri: renderer.info.render.triangles, px: [renderer.domElement.width, renderer.domElement.height], stufe: bild.STUFE }; } };
 
   return {
     THREE, scene, camera, renderer, controls, bloom: post.bloom, setRoom, key,
     onFrame: f => (frameFns.add(f), () => frameFns.delete(f)),
-    dispose() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); controls.dispose(); post.dispose(); bank.dispose(); zimmer.dispose(); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove(); }
+    dispose() { alive = false; if (buehne?.lab3d?.foto === foto) delete buehne.lab3d; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); controls.dispose(); post.dispose(); bank.dispose(); zimmer.dispose(); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove(); }
   };
 }
 

@@ -1,7 +1,9 @@
 // ============================================================================
 //  VORLAGE für ein neues Schlüsselexperiment
 //  1. Datei kopieren nach  experiments/<id>.js  (id wie in js/registry.js)
-//  2. In js/registry.js beim Eintrag  status: 'bereit'  setzen
+//  2. In js/registry.js beim Eintrag  status: 'bereit'  setzen und die id unter THEMEN eintragen
+//  3. In js/kern.js Frage, Art und Kern eintragen; Bilder für die Kachel: _planung/test/kacheln.mjs,
+//     dann _planung/kacheln_fertig.py
 //  Fertig – Startseite, Navigation und Tabs erscheinen automatisch.
 //
 //  Der Rahmen (js/app.js) übergibt an mount():
@@ -12,7 +14,12 @@
 //                display (Digitalanzeige), dataTable, toast, fmt, gauss, el
 //   Chart      – new Chart(hostDiv, { xlabel, ylabel }) → .set(series, fits)
 //   csvTools   – csvTools(() => ({ columns, rows, meta }), 'dateiname') → Werkzeugleiste
+//                 { datei: false } bei kurzen, von Hand gemessenen Tabellen
 //   fit        – linFit, propFit, expDecayFit, periodsFromSignal, mean, stdev
+//  Auswertung passend zum Versuch wählen (js/kern.js, art):
+//   beobachten – beobachtungsreihe(), zuordnung(), vertiefung() aus js/lib/beobachten.js
+//   bild       – bildsammlung(), lineal(), schirm() aus js/lib/foto.js
+//   messen     – dataTable, Chart, csvTools
 //  3D-Versuche importieren zusätzlich:
 //   import { createLab, mats, makeDisplay, powerSupply, socket, cable } from '../js/lib/lab3d.js';
 //   const lab = await createLab(stage, { cam:[x,y,z], target:[x,y,z], room:0..1 });

@@ -6,6 +6,7 @@
 //          T = e^(−μ·d) (β zusätzlich mit Reichweite), Zählrohr mit Torzeit, Nullrate 0,4 /s.
 // ============================================================================
 import { viewHost } from '../js/lib/views.js';
+import { beobachtungsreihe, vertiefung, zuordnung } from '../js/lib/beobachten.js';
 
 const N0 = 0.4;
 // Teil 2: Grundzählraten bei 2 cm Abstand ohne Absorber (1/s)
@@ -89,6 +90,7 @@ export default {
 <h3>Teil 1: Natriumflamme</h3>
 <p>Eine Natriumdampflampe beleuchtet einen weißen Schirm. Dazwischen steht ein Bunsenbrenner. Ein Lichtsensor misst die Helligkeit an der Stelle des Schattens.</p>
 <ol>
+<li>Im Tab „Beobachtung &amp; Auswertung“ vermuten, bei welcher Lampe und welchem Salz ein Schatten entsteht. Danach prüfen.</li>
 <li>Brenner ohne Salz: Gibt es einen Schatten? Dann Natriumsalz in die Flamme bringen.</li>
 <li>Natriummenge erhöhen und jeweils Helligkeit und Absorption <b>übernehmen</b>.</li>
 <li>Die Lampe gegen eine Glühlampe oder Quecksilberlampe tauschen. Ebenso eine Lithiumflamme verwenden. Wann entsteht ein Schatten?</li>
@@ -139,7 +141,8 @@ export default {
     const rateB = () => { if (S.src === 'none') return N0; let n = N0; for (const [k, r] of Object.entries(SRC[S.src].parts)) n += r * trans(k, S.src, S.mat, S.d); return n; };
 
     const gV = group('Versuch');
-    const segP = segmented({ value: 'a', options: [{ value: 'a', label: 'Natriumflamme' }, { value: 'b', label: 'Ionisierende Strahlung' }], onChange: v => { S.part = v; gA.hidden = v !== 'a'; gB.hidden = v !== 'b'; gZ.hidden = v !== 'b'; S.run = false; hostRef?.refresh(); } });
+    const segP = segmented({ value: 'a', options: [{ value: 'a', label: 'Natriumflamme' }, { value: 'b', label: 'Ionisierende Strahlung' }], onChange: v => wechsel(v) });
+    function wechsel(v) { S.part = v; gA.hidden = v !== 'a'; gB.hidden = v !== 'b'; gZ.hidden = v !== 'b'; S.run = false; teilA.hidden = v !== 'a'; teilB.hidden = v !== 'b'; window.dispatchEvent(new Event('resize')); hostRef?.refresh(); }
     gV.append(el('div', { class: 'ctl' }, el('div', { style: 'grid-column:1/-1' }, segP)));
     const gA = group('Lampe und Flamme', { led: true }); gA.led(true);
     const segL = segmented({ value: 'na', options: [{ value: 'na', label: 'Na-Dampflampe' }, { value: 'w', label: 'Glühlampe' }, { value: 'hg', label: 'Hg-Lampe' }], onChange: v => { S.lamp = v; } });
@@ -167,18 +170,26 @@ export default {
     const tblB = dataTable([{ key: 'src', label: 'Präparat', fmt: v => v }, { key: 'mat', label: 'Absorber', fmt: v => v }, { key: 'd', label: 'd in mm', digits: 1 }, { key: 't', label: 't in s', digits: 0 }, { key: 'N', label: 'N', digits: 0 }, { key: 'n', label: 'n in 1/s', digits: 2 }, { key: 'nn', label: 'n − n₀ in 1/s', digits: 2 }], { onDelete: i => { rowsB.splice(i, 1); redraw(); } });
     const figA = el('div', { class: 'fig' }), figB = el('div', { class: 'fig' }); const chA = new Chart(figA, { xlabel: 'Salzmenge (relativ)', ylabel: 'Absorption in %', ymin: 0 }), chB = new Chart(figB, { xlabel: 'd in mm', ylabel: 'n − n₀ in 1/s', ymin: 0 });
     const resA = el('div', { class: 'result' }), resB = el('div', { class: 'result' });
-    messwerte.append(
-      el('div', { class: 'data' },
-        el('div', { class: 'chartbox' }, el('h4', {}, 'Teil 1: Absorption über Salzmenge'), figA, resA, csvTools(() => ({ meta: ['Resonanzabsorption'], columns: [{ key: 'lamp', label: 'Lampe' }, { key: 'fl', label: 'Flamme' }, { key: 'c', label: 'Salzmenge' }, { key: 'I', label: 'Helligkeit %' }, { key: 'A', label: 'Absorption %' }], rows: rowsA }), 'absorption_natrium')),
-        el('div', { class: 'chartbox' }, el('h4', {}, 'Teil 2: Zählrate über Absorberdicke'), figB, resB, csvTools(() => ({ meta: ['Absorption ionisierender Strahlung, Abstand 2 cm'], columns: [{ key: 'src', label: 'Praeparat' }, { key: 'mat', label: 'Absorber' }, { key: 'd', label: 'd in mm' }, { key: 't', label: 't in s' }, { key: 'N', label: 'N' }, { key: 'n', label: 'n in 1/s' }], rows: rowsB }), 'absorption_strahlung'))),
-      el('div', { style: 'height:14px' }), tblA, el('div', { style: 'height:14px' }), tblB);
+    const FAELLE = [['na', 'none', 'Natriumlampe, Flamme ohne Salz', '0', 'In der Flamme gibt es keine Natriumatome.'], ['na', 'na', 'Natriumlampe, Natriumsalz in der Flamme', '1', 'Die Photonen haben genau die Energie, die Natriumatome aufnehmen können.'], ['w', 'na', 'Glühlampe, Natriumsalz in der Flamme', '0', 'Nur ein winziger Teil des weißen Lichts passt zu Natrium. Mit dem Spektroskop sieht man dort eine dunkle Linie.'], ['hg', 'na', 'Quecksilberlampe, Natriumsalz in der Flamme', '0', 'Die Photonen haben andere Energien.'], ['na', 'li', 'Natriumlampe, Lithiumsalz in der Flamme', '0', 'Lithiumatome haben andere Energiestufen.']];
+    const reihe = beobachtungsreihe({
+      titel: 'Wann wirft die Flamme einen Schatten?', frage: 'Erst vermuten, dann einstellen und den Schirm ansehen.', antworten: [{ value: '1', label: 'deutlicher Schatten' }, { value: '0', label: 'fast kein Schatten' }],
+      faelle: FAELLE.map(([l, f, text, , warum]) => ({ id: l + f, text, warum, tun: () => { if (S.part !== 'a') { segP.set('a'); wechsel('a'); } S.lamp = l; segL.set(l); S.flame = f; segF.set(f); S.c = 0.8; sC.set(0.8); } })),
+      regel: { text: ['Natriumatome nehmen nur Photonen auf, deren Energie ', { opt: ['groß genug ist', 'genau zu ihren Energiestufen passt'], ok: 1 }, '. Danach senden sie das Licht ', { opt: ['in alle Richtungen', 'wieder geradeaus'], ok: 0 }, ' aus. Deshalb fehlt es ', { opt: ['neben der Flamme', 'hinter der Flamme'], ok: 1 }, '. Auf dieselbe Weise entstehen die ', { opt: ['dunklen Linien im Sonnenspektrum', 'hellen Linien einer Spektrallampe'], ok: 0 }, '.'] }
+    });
+    const teilA = el('div', {}, reihe.el, vertiefung('Vertiefung: Helligkeit messen', 'Absorption bei verschiedener Salzmenge', el('div', { class: 'chartbox' }, el('h4', {}, 'Absorption über Salzmenge'), figA, resA), el('div', { style: 'height:14px' }), tblA));
+    const ARTS = ['α-Strahlung', 'β-Strahlung', 'γ-Strahlung', 'α-, β- und γ-Strahlung'];
+    const teilB = el('div', {}, el('div', { class: 'chartbox' }, el('h4', {}, 'Zählrate über Absorberdicke'), figB, resB, csvTools(() => ({ meta: ['Absorption ionisierender Strahlung, Abstand 2 cm'], columns: [{ key: 'src', label: 'Praeparat' }, { key: 'mat', label: 'Absorber' }, { key: 'd', label: 'd in mm' }, { key: 't', label: 't in s' }, { key: 'N', label: 'N' }, { key: 'n', label: 'n in 1/s' }], rows: rowsB }), 'absorption_strahlung')),
+      el('div', { style: 'height:14px' }), tblB, el('div', { style: 'height:16px' }),
+      zuordnung({ titel: 'Welche Strahlung kommt aus den Präparaten?', info: 'Messt jedes Präparat ohne Absorber, mit einem Blatt Papier (0,1 mm), mit 5 mm Aluminium und mit 10 mm Blei. Zieht die Nullrate ab.', opt: ARTS, zeilen: [
+        { text: 'Am-241 sendet vor allem', ok: 0, warum: 'Schon Papier hält fast alles auf.' }, { text: 'Sr-90 sendet', ok: 1, warum: 'Geht durch Papier, wird aber von 5 mm Aluminium aufgehalten.' }, { text: 'Hinter 5 mm Aluminium bleibt bei Co-60', ok: 2, warum: 'Blei schwächt sie, hält sie aber nicht ganz auf.' }, { text: 'Ra-226 sendet', ok: 3, warum: 'Jeder Absorber nimmt einen Teil weg.' }] }));
+    messwerte.append(teilA, teilB); teilB.hidden = true;
     const n0 = () => { const z = rowsB.filter(r => r.src === 'kein Präparat'); return z.length ? z.reduce((s, r) => s + r.N, 0) / z.reduce((s, r) => s + r.t, 0) : N0; };
     const COL = ['#86dcff', '#f2ac74', '#7fd6a0', '#c7b6ff', '#ffd27a', '#ff8a7a'];
     function redraw() {
       tblA.render(rowsA); tblB.render(rowsB);
       const ka = [...new Set(rowsA.map(r => `${r.lamp} · ${r.fl}`))];
       chA.set(ka.map((k, i) => { const rs = rowsA.filter(r => `${r.lamp} · ${r.fl}` === k).sort((a, b) => a.c - b.c); return { name: k, color: COL[i % 6], points: rs.map(r => [r.c, r.A]) }; }));
-      resA.innerHTML = rowsA.length ? '<span>Nur die Kombination Natriumlampe + Natriumflamme zeigt starke Absorption.</span>' : '<span>Messwerte für verschiedene Lampen, Flammen und Salzmengen übernehmen.</span>';
+      resA.innerHTML = rowsA.length ? '' : '<span>Messwerte für verschiedene Lampen, Flammen und Salzmengen übernehmen.</span>';
       const z = n0(), kb = [...new Set(rowsB.filter(r => r.src !== 'kein Präparat').map(r => `${r.src} · ${r.mat}`))], ser = [], fits = []; let tb = '';
       kb.forEach((k, i) => { const rs = rowsB.filter(r => `${r.src} · ${r.mat}` === k).sort((a, b) => a.d - b.d); const pts = rs.map(r => [r.d, Math.max(0, r.n - z)]); ser.push({ name: k, color: COL[i % 6], mode: 'dot', points: pts });
         const pos = pts.filter(p => p[1] > 0.3); if (new Set(pos.map(p => p[0])).size >= 3) { const e = fit.expDecayFit(pos.map(p => p[0]), pos.map(p => p[1])); if (e) { fits.push({ f: e.f, color: COL[i % 6] }); tb += `<div><span>${k}: μ = ${fmt(1 / e.tau, 3)} /mm</span><br><b>d½ = ${fmt(e.tau * Math.LN2, 2)} mm</b></div>`; } } });
@@ -307,7 +318,7 @@ export default {
           const T = trans(kind, S.src, S.mat, S.d), stop = Math.random() > T; S.trk.push({ w: wall, k: kind, stop: stop && S.d > 0, depth: Math.random() * (kind === 'a' ? 0.05 : 1), dy: (Math.random() * 2 - 1) * 8 }); if (stop && S.d <= 0) S.trk.pop(); }
         while (S.trk.length && wall - S.trk[0].w > 0.5) S.trk.shift();
       }
-      slow += dtR; if (slow > 0.2) { slow = 0; dI.set(`${fmt(reading(), 1)} %`); dN.set(String(S.N)); dR.set(S.tc > 0 ? `${fmt(S.N / S.tc, 2)} /s` : '–'); }
+      slow += dtR; if (slow > 0.2) { slow = 0; if (S.part === 'a' && (S.flame === 'none' || S.c > 0.4)) reihe.melde(S.lamp + S.flame, absA() > 0.3 ? '1' : '0'); dI.set(`${fmt(reading(), 1)} %`); dN.set(String(S.N)); dR.set(S.tc > 0 ? `${fmt(S.N / S.tc, 2)} /s` : '–'); }
     }
     raf = requestAnimationFrame(loop);
     return { destroy() { cancelAnimationFrame(raf); host.destroy(); chA.destroy(); chB.destroy(); } };

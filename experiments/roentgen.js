@@ -7,6 +7,7 @@
 //  Modell: Netzebenen mit Gangunterschied, Schalenmodell der Anode.
 // ============================================================================
 import { viewHost } from '../js/lib/views.js';
+import { vertiefung, zuordnung } from '../js/lib/beobachten.js';
 
 const HC = 1239.84;                                                   // h·c in keV·pm
 const ANODES = {
@@ -91,6 +92,7 @@ export default {
 <h3>Durchführung</h3>
 <ol>
 <li>Anode, Kristall und U wählen. <b>Messung starten</b>: Kristall und Zählrohr fahren den Winkelbereich ab, die Zählrate wird aufgezeichnet (im Zeitraffer).</li>
+<li>Im Tab „Bilder &amp; Auswertung“ je zwei Spektren vergleichen: zwei Spannungen, zwei Anoden, mit und ohne Filter.</li>
 <li>Den Winkel-Marker an den Anfang des Spektrums setzen (Grenzwinkel) und <b>Grenzwinkel übernehmen</b>.</li>
 <li>Für mehrere Spannungen wiederholen und daraus h bestimmen.</li>
 <li>Den Marker auf die Linien setzen und <b>Linie übernehmen</b>. Mit der Tabelle das Anodenmaterial bestätigen.</li>
@@ -194,19 +196,27 @@ export default {
     const figMo = el('div', { class: 'fig' }), resMo = el('div', { class: 'result' }); const chMo = new Chart(figMo, { xlabel: 'Ordnungszahl Z', ylabel: '√f in 10⁸ √Hz', includeZero: true });
     const resH = el('div', { class: 'result' }), resLn = el('div', { class: 'result' });
     messwerte.append(
-      el('div', { class: 'data' },
-        el('div', { class: 'chartbox' }, el('h4', {}, 'Aufgenommene Spektren'), figS, resLn,
+      el('div', { class: 'chartbox' }, el('h4', {}, 'Aufgenommene Spektren'), figS,
+          el('p', { class: 'klein', style: 'margin-top:10px' }, 'Vergleich auf Knopfdruck: beide Spektren in einem Diagramm. Bei „Mo und Cu“ ist jedes Spektrum auf seine höchste Linie bezogen, weil die Zählraten sehr verschieden sind.'),
+          el('div', { class: 'toolbar' }, button('35 und 25 kV', () => paar([{ U: 35 }, { U: 25 }])), button('Mo und Cu', () => paar([{ an: 'mo' }, { an: 'cu' }], true)), button('ohne und mit Zr-Filter', () => paar([{}, { filt: 'zr' }])), button('35 und 18 kV', () => paar([{ U: 35 }, { U: 18 }]))),
           csvTools(() => ({ meta: ['Röntgenspektren', 'letzte Messung: theta in Grad, R in 1/s'], columns: [{ key: 'th', label: 'theta in Grad' }, { key: 'R', label: 'R in 1/s' }], rows: (S.curves[S.curves.length - 1]?.pts || []).map(([th, R]) => ({ th, R })) }), 'roentgen_spektrum')),
-        el('div', { class: 'chartbox' }, el('h4', {}, 'Duane-Hunt: λ_min über 1/U'), figH, resH)),
-      el('div', { style: 'height:14px' }),
-      el('div', { class: 'chartbox' }, el('h4', {}, 'Moseley-Gerade: √f der Kα-Linie über Z'), figMo, resMo),
-      el('div', { style: 'height:14px' }), tbl,
-      el('div', { style: 'margin-top:8px' }, csvTools(() => ({ meta: ['Röntgen – Auswertung'], columns: [{ key: 'kind', label: 'Art' }, { key: 'an', label: 'Anode' }, { key: 'cr', label: 'Kristall' }, { key: 'U', label: 'U in kV' }, { key: 'n', label: 'n' }, { key: 'th', label: 'theta in Grad' }, { key: 'lam', label: 'lambda in pm' }, { key: 'E', label: 'E in keV' }], rows }), 'roentgen_auswertung')));
-    const colU = U => `hsl(${30 + (35 - U) * 9},80%,62%)`;
+      zuordnung({ titel: 'Was ändert sich im Spektrum?', opt: ['Die Linien verschieben sich.', 'Der Anfang des Spektrums verschiebt sich, die Linien bleiben.', 'Eine Linie wird viel schwächer.', 'Die Linien verschwinden ganz.'], zeilen: [
+          { text: 'Kleinere Spannung (35 → 25 kV)', ok: 1, warum: 'Die größte Photonenenergie ist e·U. Die Linien gehören zu den Energiestufen der Anode.' }, { text: 'Andere Anode (Mo → Cu)', ok: 0, warum: 'Jedes Element hat andere Energiestufen.' },
+          { text: 'Zr-Filter vor der Mo-Anode', ok: 2, warum: 'Zirkonium absorbiert Kβ stark, Kα kaum.' }, { text: 'Mo-Anode mit nur 18 kV', ok: 3, warum: 'Die Energie reicht nicht, um ein Elektron aus der K-Schale zu schlagen (20 keV).' }] }),
+      vertiefung('Auswertung: Linien und h bestimmen', 'Marker auf Grenzwinkel und Linien setzen', el('div', { class: 'data' }, el('div', { class: 'chartbox' }, el('h4', {}, el('span', {}, 'Grenzwellenlänge λ_min über 1/U')), figH, resH), el('div', { class: 'chartbox' }, el('h4', {}, 'Gemessene Linien und Tabelle'), resLn)), el('div', { style: 'height:14px' }), tbl,
+      el('div', { style: 'margin-top:8px' }, csvTools(() => ({ meta: ['Röntgen – Auswertung'], columns: [{ key: 'kind', label: 'Art' }, { key: 'an', label: 'Anode' }, { key: 'cr', label: 'Kristall' }, { key: 'U', label: 'U in kV' }, { key: 'n', label: 'n' }, { key: 'th', label: 'theta in Grad' }, { key: 'lam', label: 'lambda in pm' }, { key: 'E', label: 'E in keV' }], rows }), 'roentgen_auswertung', { datei: false }))),
+      vertiefung('Moseley-Gerade', 'Kα-Linien verschiedener Anoden', el('div', { class: 'chartbox' }, el('h4', {}, '√f der Kα-Linie über Z'), figMo, resMo)));
+    // Zwei vollständige Spektren sofort berechnen (mit Zählstatistik), der Rest bleibt gleich
+    function paar(L, rel) {
+      if (S.scan) stopScan(); const alt = { an: S.an, U: S.U, filt: S.filt, cr: S.cr, on: S.on, I: S.I }; S.curves.length = 0; S.cur = [];
+      for (const c of L) { Object.assign(S, { an: 'mo', U: 35, filt: 'none', cr: 'nacl', on: true, I: 1 }, c); const pts = []; for (let th = 3; th <= 30.001; th += 0.1) { const R = rate(th); pts.push([+th.toFixed(1), Math.max(0, R + gauss(Math.sqrt(Math.max(1, R))))]); } const mx = rel ? Math.max(...pts.map(p => p[1])) / 100 : 1; S.curves.push({ pts: pts.map(p => [p[0], p[1] / mx]), rel, U: S.U, an: S.an, cr: S.cr, f: S.filt }); }
+      Object.assign(S, alt); drawSpec();
+    }
+    const FARB = ['#ffb347', '#86dcff', '#7fd6a0', '#c7b6ff', '#ff8a7a', '#ffd27a'];
     function drawSpec() {
-      const series = S.curves.map(c => ({ name: `${ANODES[c.an].sym} ${CRYST[c.cr].name} ${fmt(c.U, 1)} kV${c.f && c.f !== 'none' ? ' ' + (c.f === 'zr' ? 'Zr' : 'Ni') : ''}`, color: colU(c.U), points: c.pts }));
+      const series = S.curves.map((c, i) => ({ name: `${ANODES[c.an].sym} ${CRYST[c.cr].name} ${fmt(c.U, 1)} kV${c.f && c.f !== 'none' ? ' ' + (c.f === 'zr' ? 'Zr' : 'Ni') : ''}`, color: FARB[i % 6], points: c.pts }));
       if (S.scan) series.push({ color: '#ffffff', points: S.scan.pts });
-      chS.set(series);
+      chS.o.ylabel = S.curves.some(c => c.rel) ? 'R in % vom Höchstwert' : 'R in 1/s'; chS.set(series);
     }
     function redraw() {
       tbl.render(rows);
@@ -225,7 +235,7 @@ export default {
       const lam = lamM(); rows.push({ kind, Z: A().Z, an: A().sym, cr: CRYST[S.cr].name, U: S.U, n: S.n, th: S.mark, lam, E: HC / lam }); redraw();
       toast(`Übernommen: λ = ${fmt(lam, 1)} pm, E = ${fmt(HC / lam, 2)} keV`);
     }
-    function stopScan() { if (S.scan && S.scan.pts.length > 10) { S.curves.push(S.scan); if (S.curves.length > 6) S.curves.shift(); } S.scan = null; bScan.textContent = 'Messung starten'; drawSpec(); }
+    function stopScan() { if (S.scan && S.scan.pts.length > 10) { if (S.curves.some(c => c.rel)) S.curves.length = 0; S.curves.push(S.scan); if (S.curves.length > 6) S.curves.shift(); } S.scan = null; bScan.textContent = 'Messung starten'; drawSpec(); }
 
     // ======================= Ansicht 2D =======================
     async function view2d(box, MM) {

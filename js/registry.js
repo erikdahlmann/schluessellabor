@@ -3,7 +3,7 @@
 // ----------------------------------------------------------------------------
 //  Neues Experiment hinzufügen:
 //   1. Datei  experiments/<id>.js  nach Vorlage experiments/_vorlage.js anlegen
-//   2. Hier beim passenden Eintrag  status: 'bereit'  setzen
+//   2. Hier beim passenden Eintrag  status: 'bereit'  setzen und die id unter THEMEN eintragen
 //   Mehr braucht es nicht: Startseite, Navigation und Routing lesen nur hier.
 // ============================================================================
 
@@ -13,29 +13,42 @@ export const FIELDS = [
     title: 'Klassische Wellen und geladene Teilchen in Feldern',
     short: 'Wellen & Felder',
     hue: 'copper',
-    intro: 'Schwingungen, Wellen, Interferenz – und wie elektrische und magnetische Felder geladene Teilchen lenken.'
+    intro: 'Wie sich Schwingungen und Wellen ausbreiten und wie Felder geladene Teilchen lenken.'
   },
   {
     id: 'quanten',
     title: 'Quantenobjekte',
     short: 'Quantenobjekte',
     hue: 'violet',
-    intro: 'Licht und Elektronen zeigen Teilchen- und Wellencharakter: Photoeffekt und Elektronen am Doppelspalt.'
+    intro: 'Licht verhält sich manchmal wie ein Teilchen, ein Elektron manchmal wie eine Welle.'
   },
   {
     id: 'elektrodynamik',
     title: 'Elektrodynamik und Energieübertragung',
     short: 'Elektrodynamik',
     hue: 'signal',
-    intro: 'Induktion, Transformator, Fernleitung und Kondensator – die Physik hinter der Energieversorgung.'
+    intro: 'Vom Magneten und der Spule bis zum Strom aus der Steckdose.'
   },
   {
     id: 'strahlung',
     title: 'Strahlung und Materie',
     short: 'Strahlung & Materie',
     hue: 'phosphor',
-    intro: 'Spektren, Energieniveaus und ionisierende Strahlung: was Licht und Röntgenstrahlung über Atome verraten.'
+    intro: 'Was Licht und Röntgenstrahlung über den Aufbau der Atome verraten.'
   }
+];
+
+// Themen innerhalb der Inhaltsfelder, in der Reihenfolge der Startseite
+export const THEMEN = [
+  { field: 'wellen-felder', title: 'Schwingungen und Wellen', ids: ['federpendel', 'wellenwanne'] },
+  { field: 'wellen-felder', title: 'Licht als Welle', ids: ['doppelspalt', 'gitter'] },
+  { field: 'wellen-felder', title: 'Geladene Teilchen in Feldern', ids: ['fadenstrahlrohr', 'millikan', 'zyklotron'] },
+  { field: 'quanten', title: 'Welle oder Teilchen?', ids: ['photoeffekt', 'elektronen-doppelspalt'] },
+  { field: 'elektrodynamik', title: 'Kraft und Induktion', ids: ['leiterschaukel', 'leiterschleife', 'thomson-ring'] },
+  { field: 'elektrodynamik', title: 'Energie umwandeln und übertragen', ids: ['generator', 'transformator', 'freileitung'] },
+  { field: 'elektrodynamik', title: 'Zeitliche Vorgänge sichtbar machen', ids: ['kondensator', 'oszilloskop'] },
+  { field: 'strahlung', title: 'Licht und Atome', ids: ['flammenfaerbung', 'linienspektren', 'sonnenspektrum', 'franck-hertz'] },
+  { field: 'strahlung', title: 'Ionisierende Strahlung und Absorption', ids: ['roentgen', 'geiger-mueller', 'absorption'] }
 ];
 
 // tech: '3d' (WebGL/Three.js) | '2d' (SVG/Canvas)

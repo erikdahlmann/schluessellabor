@@ -6,6 +6,7 @@
 //  Abstandsgesetz, Häufigkeitsverteilung der Impulszahlen.
 // ============================================================================
 import { viewHost } from '../js/lib/views.js';
+import { vertiefung } from '../js/lib/beobachten.js';
 
 const N0 = 0.4, TAU = 1e-4, WIN_R = 0.0045, OFFSET = 0.006;
 // Strahlungsanteile je Zerfall: [Art, Teilchen je Zerfall]
@@ -205,17 +206,12 @@ export default {
     const figZ = el('div', { class: 'fig' }), resZ = el('div', { class: 'result' }); const chZ = new Chart(figZ, { xlabel: 't in s (nach dem Eluieren)', ylabel: 'n − n₀ in 1/s' });
     const resK = el('div', { class: 'result' }), resA = el('div', { class: 'result' }), resH = el('div', { class: 'result' });
     messwerte.append(
+      el('div', { class: 'chartbox' }, el('h4', {}, 'Halbwertszeit von Ba-137m'), el('p', { class: 'klein' }, 'Lest zuerst selbst ab, nach welcher Zeit nur noch die Hälfte der Zählrate da ist. Dann mit dem berechneten Wert vergleichen.'), figZ, resZ, csvTools(() => ({ meta: ['Ba-137m, Zaehlungen je 10 s, t = Mitte des Zaehlintervalls nach dem Eluieren'], columns: [{ key: 't', label: 't in s' }, { key: 'N', label: 'N in 10 s' }], rows: (S.decay || []).map(([t, N]) => ({ t, N })) }), 'zaehlrohr_halbwertszeit')),
       el('div', { class: 'data' },
-        el('div', { class: 'chartbox' }, el('h4', {}, 'Zählrohrkennlinie'), figK, resK,
-          csvTools(() => ({ meta: ['Geiger-Mueller-Zaehlrohr'], columns: [{ key: 'srcN', label: 'Praeparat' }, { key: 'U', label: 'U in V' }, { key: 'r', label: 'r in m' }, { key: 't', label: 't in s' }, { key: 'N', label: 'N' }, { key: 'n', label: 'n in 1/s' }], rows }), 'zaehlrohr_messreihe')),
-        el('div', { class: 'chartbox' }, el('h4', {}, 'Abstandsgesetz'), figA, resA)),
-      el('div', { style: 'height:14px' }),
-      el('div', { class: 'chartbox' }, el('h4', {}, 'Halbwertszeit: Zerfallskurve von Ba-137m (10-s-Zählungen)'), figZ, resZ,
-        csvTools(() => ({ meta: ['Ba-137m, Zaehlungen je 10 s, t = Mitte des Zaehlintervalls nach dem Eluieren'], columns: [{ key: 't', label: 't in s' }, { key: 'N', label: 'N in 10 s' }], rows: (S.decay || []).map(([t, N]) => ({ t, N })) }), 'zaehlrohr_halbwertszeit')),
-      el('div', { style: 'height:14px' }),
-      el('div', { class: 'chartbox' }, el('h4', {}, 'Häufigkeitsverteilung (100 Zählungen à 1 s)'), figH, resH,
-        csvTools(() => ({ meta: ['Haeufigkeitsverteilung, Torzeit 1 s'], columns: [{ key: 'i', label: 'Nr' }, { key: 'N', label: 'N' }], rows: S.hist.map((N, i) => ({ i: i + 1, N })) }), 'zaehlrohr_statistik')),
-      el('div', { style: 'height:14px' }), tbl);
+        el('div', { class: 'chartbox' }, el('h4', {}, 'Wie stark streuen Zählungen?'), figH, resH, csvTools(() => ({ meta: ['Haeufigkeitsverteilung, Torzeit 1 s'], columns: [{ key: 'i', label: 'Nr' }, { key: 'N', label: 'N' }], rows: S.hist.map((N, i) => ({ i: i + 1, N })) }), 'zaehlrohr_statistik')),
+        el('div', {}, el('h3', { style: 'margin-bottom:10px' }, 'Einzelne Zählungen'), tbl, csvTools(() => ({ meta: ['Geiger-Mueller-Zaehlrohr'], columns: [{ key: 'srcN', label: 'Praeparat' }, { key: 'U', label: 'U in V' }, { key: 'r', label: 'r in m' }, { key: 't', label: 't in s' }, { key: 'N', label: 'N' }, { key: 'n', label: 'n in 1/s' }], rows }), 'zaehlrohr_messreihe', { datei: false }))),
+      vertiefung('Abstandsgesetz', 'Zählrate über 1/r²', el('div', { class: 'chartbox' }, figA, resA)),
+      vertiefung('Zählrohrkennlinie', 'Zählrate über der Spannung am Zählrohr', el('div', { class: 'chartbox' }, figK, resK)));
     const n0 = () => { const z = rows.filter(r => r.src === 'none' && r.U >= 400 && r.U <= 600); if (!z.length) return null; return z.reduce((s, r) => s + r.N, 0) / z.reduce((s, r) => s + r.t, 0); };
     function redraw() {
       tbl.render(rows);

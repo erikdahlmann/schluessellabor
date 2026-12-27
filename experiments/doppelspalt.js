@@ -5,6 +5,8 @@
 //  Gemessen wird mit zwei verschiebbaren Markern auf dem Schirm (wie mit dem Lineal).
 // ============================================================================
 import { viewHost } from '../js/lib/views.js';
+import { bildsammlung, leinwand, lineal } from '../js/lib/foto.js';
+import { vertiefung, zuordnung } from '../js/lib/beobachten.js';
 const LASERS = [
   { id: 'rot', name: 'Diodenlaser rot', lam: 635e-9 },
   { id: 'gruen', name: 'Diodenlaser grün', lam: 532e-9 },
@@ -125,6 +127,7 @@ export default {
 <ol>
 <li>Laser einschalten und so ausrichten, dass er beide Spalte trifft. Nie in den Strahl blicken.</li>
 <li>Schirmabstand <i>a</i> einstellen (z. B. 2,00 m) und mit dem Maßband messen.</li>
+<li><b>Schirmbilder aufnehmen</b> und vergleichen: erst nur <i>g</i> ändern, dann nur <i>a</i>, dann nur die Farbe. Die Bilder liegen im Tab „Bilder &amp; Auswertung“ untereinander.</li>
 <li>Marker 1 auf die Mitte eines hellen Streifens links, Marker 2 auf die Mitte eines hellen Streifens rechts ziehen. Die Zahl <i>k</i> der Streifenabstände dazwischen zählen und einstellen.</li>
 <li><b>Messwert übernehmen</b>: Daraus folgt der Streifenabstand <i>d = Δx/k</i>. Über viele Streifen zu messen verkleinert den Ablesefehler.</li>
 <li>Für mehrere Abstände <i>a</i> und verschiedene Doppelspalte wiederholen. Danach den unbekannten Laser X ausmessen.</li>
@@ -185,7 +188,7 @@ export default {
     const gM = group('Messung mit den Markern');
     const sK = slider({ label: 'Streifenabstände k zwischen den Markern', min: 1, max: 20, step: 1, value: S.k, onInput: v => { S.k = v; S.ver++; } });
     const dDx = display('Δx (Marker 1 → 2)'), dD = display('d = Δx / k');
-    gM.append(sK, dDx, dD, el('div', { class: 'bar' }, button('Messwert übernehmen', () => take(), 'btn small primary')),
+    gM.append(sK, dDx, dD, el('div', { class: 'bar' }, button('Schirmbild aufnehmen', () => album.nimm(), 'btn small'), button('Messwert übernehmen', () => take(), 'btn small primary')),
       el('p', { class: 'muted', style: 'font-size:12.5px;margin:8px 0 0' }, 'Marker im 2D-Aufbau mit der Maus ziehen oder anklicken und mit den Pfeiltasten verschieben (Umschalt = 1 mm).'));
     const gP = group('Modell: einzelne Photonen');
     const sRate = segmented({ value: 0, options: [{ value: 0, label: 'aus' }, { value: 30, label: 'langsam' }, { value: 400, label: 'schnell' }], onChange: v => { S.photonRate = v; } });
@@ -204,12 +207,27 @@ export default {
     const chP = new Chart(figP, { xlabel: 'x in mm', ylabel: 'I / I₀', ymin: 0, ymax: 1.05 });
     const chL = new Chart(figL, { xlabel: 'a/g in 10³', ylabel: 'd in mm' });
     const resL = el('div', { class: 'result' });
-    messwerte.append(
+    // Schirmbild als Streifen mit mm-Skala, immer im selben Maßstab wie auf dem Schirm
+    function schirmbild() {
+      if (!S.on) { toast('Der Laser ist ausgeschaltet.'); return null; }
+      const W = 1600, H = 150, c = leinwand(W, H + 56), g = c.getContext('2d'), im = g.createImageData(W, H), [r, gg, b] = rgb(), einzeln = host.M.model && S.photonRate > 0; g.fillStyle = '#0b0d0f'; g.fillRect(0, 0, W, H + 56);
+      for (let x = 0; x < W; x++) { const I = einzeln ? 0 : intensity(((x + 0.5) / W - 0.5) * S.span / 1000); for (let y = 0; y < H; y++) { const v = Math.pow(I * Math.exp(-(((y - H / 2) / (H * 0.42)) ** 4)), 0.55), o = (y * W + x) * 4, weiss = 150 * Math.max(0, I - 0.75); im.data[o] = 14 + r * v + weiss * v; im.data[o + 1] = 15 + gg * v + weiss * v; im.data[o + 2] = 17 + b * v + weiss * v; im.data[o + 3] = 255; } }
+      g.putImageData(im, 0, 0); if (einzeln) { g.fillStyle = `rgb(${r},${gg},${b})`; for (const [x, y] of S.hits) g.fillRect((x / S.span + 0.5) * W - 1.2, H / 2 + y * H * 0.55 - 1.2, 2.4, 2.4); }
+      lineal(g, 0, H + 4, W, -S.span / 2, S.span / 2, S.span <= 100 ? 10 : 20, 'mm', { schrift: 24 });
+      return { bild: c, titel: S.laser.name + (S.laser.id === 'x' ? '' : `, ${Math.round(S.laser.lam * 1e9)} nm`), daten: `g = ${fmt(S.g * 1e3, 2)} mm · a = ${fmt(S.a, 2)} m${einzeln ? ` · ${S.hits.length} einzelne Photonen` : ''}` };
+    }
+    const album = bildsammlung({ name: 'doppelspalt', titel: 'Schirmbilder vergleichen', streifen: true, knopf: 'Schirmbild aufnehmen', aufnehmen: schirmbild,
+      info: 'Die Streifen liegen untereinander, damit man die Abstände direkt vergleichen kann. Ändert immer nur eine Größe: den Spaltabstand g, den Schirmabstand a oder die Farbe.' });
+    messwerte.append(album.el,
+      zuordnung({ titel: 'Was macht das Streifenmuster?', info: 'Beantwortet die Zeilen mit euren Schirmbildern.', opt: ['Die Streifen rücken zusammen.', 'Die Streifen rücken auseinander.', 'Die Abstände bleiben gleich.'], zeilen: [
+        { text: 'Der Spaltabstand g wird größer.', ok: 0, warum: 'Der nötige Gangunterschied λ entsteht dann schon bei einem kleineren Winkel.' },
+        { text: 'Der Schirm steht weiter weg.', ok: 1, warum: 'Die Winkel bleiben gleich, der Weg zum Schirm ist länger.' },
+        { text: 'Grünes statt rotes Licht.', ok: 0, warum: 'Grünes Licht hat die kleinere Wellenlänge.' }] }),
       el('div', { class: 'data' },
         el('div', { class: 'chartbox' }, el('h4', {}, 'Intensitätsverlauf auf dem Schirm (Fotodiode)'), figP,
           el('p', { class: 'muted', style: 'font-size:13px;margin:8px 0 0' }, 'Gestrichelt: Hüllkurve der Beugung am Einzelspalt.')),
         el('div', { class: 'chartbox' }, el('h4', {}, 'Auswertung: d über a/g'), figL, resL,
-          csvTools(() => ({ meta: ['Doppelspalt – Wellenlängenbestimmung', `Spaltbreite b = ${B_SLIT * 1e3} mm`], columns: [{ key: 'laser', label: 'Laser' }, { key: 'g', label: 'g in m' }, { key: 'a', label: 'a in m' }, { key: 'k', label: 'k' }, { key: 'dx', label: 'Delta x in mm' }, { key: 'd', label: 'd in mm' }, { key: 'lam', label: 'lambda in m' }], rows }), 'doppelspalt_messreihe'))),
+          csvTools(() => ({ meta: ['Doppelspalt – Wellenlängenbestimmung', `Spaltbreite b = ${B_SLIT * 1e3} mm`], columns: [{ key: 'laser', label: 'Laser' }, { key: 'g', label: 'g in m' }, { key: 'a', label: 'a in m' }, { key: 'k', label: 'k' }, { key: 'dx', label: 'Delta x in mm' }, { key: 'd', label: 'd in mm' }, { key: 'lam', label: 'lambda in m' }], rows }), 'doppelspalt_messreihe', { datei: false }))),
       el('div', { style: 'height:14px' }), tbl,
       el('div', { class: 'bar', style: 'margin-top:12px' }, button('Wellenlänge von Laser X aufdecken', () => toast(`Laser X: λ = ${Math.round(LASERS[3].lam * 1e9)} nm`, 5000))));
     let profVer = -1;

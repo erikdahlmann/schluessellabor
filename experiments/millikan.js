@@ -92,7 +92,8 @@ export default {
 <li>Spannung so einstellen, dass das Tröpfchen schwebt. Bei falscher Polung bewegt es sich trotz hoher Spannung weiter: Polung umschalten. <b>Schwebespannung merken.</b></li>
 <li>Spannung ausschalten. Das Tröpfchen sinkt mit konstanter Geschwindigkeit. Stoppuhr starten, wenn es die obere orange Linie kreuzt, und stoppen an der unteren.</li>
 <li><b>Messwert übernehmen.</b> Danach Spannung wieder einschalten, damit das Tröpfchen nicht aus dem Bild fällt.</li>
-<li>Mindestens 10 Tröpfchen ausmessen. Mit „Ladung ändern“ lässt sich dasselbe Tröpfchen umladen und erneut messen.</li>
+<li>Mindestens 5 Tröpfchen selbst ausmessen. Mit „Ladung ändern“ lässt sich dasselbe Tröpfchen umladen und erneut messen.</li>
+<li>Die Messwerte anderer Gruppen dazunehmen. Mit dem Regler die größte Ladung e* suchen, deren Vielfache zu allen Messwerten passen.</li>
 </ol>
 <div class="callout">Sicherheit: Am Kondensator liegen bis zu 600 V. Nur bei ausgeschaltetem Netzgerät an den Platten arbeiten.</div>`,
     theorie: `
@@ -160,27 +161,28 @@ export default {
     const chQ = new Chart(figQ, { xlabel: 'Messung Nr.', ylabel: 'q in 10⁻¹⁹ C', ymin: 0 });
     const chH = new Chart(figH, { xlabel: 'q in 10⁻¹⁹ C', ylabel: 'Anzahl', ymin: 0, xmin: 0 });
     const resQ = el('div', { class: 'result' });
+    // Messwerte anderer Gruppen: gleiche Messmethode, gleiche Messfehler
+    const klasse = []; let eProbe = 0, zeigeE = false;
+    const mehr = () => { for (let i = 0; i < 25; i++) { const d = newDrop(), Us = mass(d.r) * G * D / (d.n * E0) * (1 + gauss(0.008)), v = mass(d.r) * G / (6 * Math.PI * ETA * d.r), t = 0.5e-3 / v + gauss(0.12), r = Math.sqrt(9 * ETA * 0.5e-3 / Math.max(1, t) / (2 * RHO * G)); klasse.push(mass(r) * G * D / Us); } redraw(); toast(`${klasse.length} Messwerte der anderen Gruppen sind dazugekommen.`); };
+    const sE = slider({ label: 'Vermutete kleinste Ladung e*', min: 0.5, max: 3, step: 0.01, value: 2.5, unit: '·10⁻¹⁹ C', digits: 2, onInput: v => { eProbe = v; zeigeE = true; redraw(); } }); eProbe = 2.5;
     messwerte.append(
       el('div', { class: 'data' },
-        el('div', { class: 'chartbox' }, el('h4', {}, 'Ladungen der Tröpfchen'), figQ, resQ,
-          csvTools(() => ({ meta: ['Millikan-Versuch', `d = ${D} m, eta = ${ETA} Pa s, rho = 875 kg/m^3`], columns: [{ key: 'Us', label: 'U_s in V' }, { key: 's', label: 's in mm' }, { key: 't', label: 't in s' }, { key: 'v', label: 'v in m/s' }, { key: 'r', label: 'r in m' }, { key: 'q', label: 'q in C' }], rows }), 'millikan_messreihe')),
+        el('div', { class: 'chartbox' }, el('h4', {}, 'Ladungen der Tröpfchen'), figQ, sE, resQ,
+          csvTools(() => ({ meta: ['Millikan-Versuch', `d = ${D} m, eta = ${ETA} Pa s, rho = 875 kg/m^3`], columns: [{ key: 'Us', label: 'U_s in V' }, { key: 's', label: 's in mm' }, { key: 't', label: 't in s' }, { key: 'v', label: 'v in m/s' }, { key: 'r', label: 'r in m' }, { key: 'q', label: 'q in C' }], rows }), 'millikan_messreihe', { datei: false })),
         el('div', { class: 'chartbox' }, el('h4', {}, 'Häufigkeit der Ladungen'), figH,
-          el('p', { class: 'muted', style: 'font-size:13px;margin:8px 0 0' }, 'Die Werte häufen sich in gleichen Abständen. Zwischen den Häufungen bleibt es leer.'))),
+          el('p', { class: 'muted', style: 'font-size:13px;margin:8px 0 0' }, 'Wo häufen sich die Werte, wo bleibt es leer? Eine Häufung wird erst mit vielen Messwerten sichtbar.'),
+          el('div', { class: 'toolbar' }, button('25 Messwerte anderer Gruppen dazunehmen', mehr, 'btn small primary'), button('Wieder entfernen', () => { klasse.length = 0; redraw(); })))),
       el('div', { style: 'height:14px' }), tbl);
-    function bestE(qs) {   // größtes e im Bereich 1,2…2,2, von dem alle q nahezu Vielfache sind
-      let best = null;
-      for (let e = 1.2; e <= 2.2; e += 0.002) { let s = 0; for (const q of qs) { const n = Math.max(1, Math.round(q / e)); s += ((q - n * e) / (n * e)) ** 2; } if (!best || s < best.s - 1e-9) best = { e, s }; }
-      return best.e;
-    }
     function redraw() {
       tbl.render(rows);
-      const qs = rows.map(r => r.q / 1e-19);
-      const fits = [1, 2, 3, 4, 5, 6, 7, 8].map(n => ({ f: () => n * 1.602, color: '#4a545c' }));
-      chQ.set([{ color: '#ffd58a', mode: 'dot', points: qs.map((q, i) => [i + 1, q]) }], fits);
+      const eig = rows.map(r => r.q / 1e-19), qs = [...eig, ...klasse.map(q => q / 1e-19)];
+      const fits = []; if (zeigeE && qs.length) for (let n = 1; n * eProbe <= Math.max(...qs) + eProbe / 2 && n <= 30; n++) fits.push({ f: () => n * eProbe, color: '#6a7680' });
+      chQ.set([{ color: '#ffd58a', mode: 'dot', name: 'eigene', points: eig.map((q, i) => [i + 1, q]) }, { color: '#86dcff', mode: 'dot', name: 'andere Gruppen', points: klasse.map((q, i) => [eig.length + i + 1, q / 1e-19]) }], fits);
       const bins = new Map(); for (const q of qs) { const b = Math.floor(q / 0.2); bins.set(b, (bins.get(b) || 0) + 1); }
       const hp = []; const maxB = Math.max(10, ...[...bins.keys()].map(b => b + 2)); for (let b = 0; b < maxB; b++) { const c = bins.get(b) || 0; hp.push([b * 0.2, 0], [b * 0.2, c], [(b + 1) * 0.2, c], [(b + 1) * 0.2, 0]); }
       chH.set([{ color: '#ffd58a', points: hp }]);
-      resQ.innerHTML = qs.length >= 5 ? `<div><span>Grau: Vielfache von 1,602·10⁻¹⁹ C</span><br><b>beste gemeinsame Einheit ≈ ${fmt(bestE(qs), 2)}·10⁻¹⁹ C</b> <span>(aus ${qs.length} Messungen)</span></div>` : '<span>Mindestens 5 Tröpfchen ausmessen. Die grauen Linien zeigen n · 1,602·10⁻¹⁹ C.</span>';
+      const ab = qs.length ? Math.sqrt(qs.reduce((s, q) => s + (q / eProbe - Math.max(1, Math.round(q / eProbe))) ** 2, 0) / qs.length) : 1;
+      resQ.innerHTML = qs.length >= 5 ? (zeigeE ? `<div><span>Mittlerer Abstand der Messwerte zur nächsten Linie</span><br><b>${fmt(ab * 100, 0)} % des Linienabstands</b> <span>(${qs.length} Werte)</span></div><div><span>Gesucht ist die größte Ladung e*, bei der die Messwerte auf den Linien liegen. Zufällig verteilte Werte ergeben etwa 29 %.</span></div>` : '<span>Verschiebt den Regler: Die Linien zeigen Vielfache von e*. Bei welchem Wert liegen die Messwerte auf den Linien?</span>') : '<span>Messt zuerst einige Tröpfchen selbst aus. Danach die Werte anderer Gruppen dazunehmen.</span>';
     }
     redraw();
     function take() {

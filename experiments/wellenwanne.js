@@ -10,6 +10,8 @@
 //  Reflexions- und Brechungswinkel.
 // ============================================================================
 import { viewHost } from '../js/lib/views.js';
+import { bildsammlung, leinwand, lineal } from '../js/lib/foto.js';
+import { vertiefung, zuordnung } from '../js/lib/beobachten.js';
 
 const GRAV = 9.81, SIG = 0.072, RHO_W = 1000;
 function kOf(f, h) {                                 // Wellenzahl in 1/m (Bisektion)
@@ -54,7 +56,9 @@ export default {
 <p>Die Wanne hat einen Glasboden und ist etwa 6 mm hoch mit Wasser gefüllt. Am Rand liegt ein Dämpfungsstreifen, damit die Wellen nicht zurückgeworfen werden. Ein Motor mit Exzenter bewegt einen Balken auf und ab. An ihm sitzen bis zu acht Stifte (Kreiswellen) oder eine Leiste (ebene Wellen). In die Wanne lassen sich Spaltbacken, Mehrfachspalte, eine Platte, eine Kante, eine Reflexionswand oder eine Glasplatte (flache Zone) legen. Eine Lampe über der Wanne bildet die Oberfläche auf einem Schirm ab.</p>
 <h3>Durchführung</h3>
 <ol>
-<li><b>Wellenlänge:</b> Stroboskop auf Standbild. Messpunkt 1 und 2 auf zwei Wellenberge setzen, die Zahl k der Wellenlängen dazwischen einstellen, <b>λ übernehmen</b>. Für mehrere Frequenzen wiederholen.</li>
+<li><b>Bilder aufnehmen:</b> Zu jeder Erscheinung (Kreiswelle, Interferenz, Beugung, Reflexion, Brechung) ein <b>Wellenbild aufnehmen</b>. Die Bilder liegen unten im Tab „Bilder &amp; Auswertung“. Dort beschriften, vergleichen und speichern.</li>
+<li><b>Wellenlänge im Bild messen:</b> Mit dem Lineal am Bildrand über möglichst viele Wellenberge messen und durch ihre Anzahl teilen.</li>
+<li><b>Wellenlänge mit den Messpunkten:</b> Stroboskop auf Standbild. Messpunkt 1 und 2 auf zwei Wellenberge setzen, die Zahl k der Wellenlängen dazwischen einstellen, <b>λ übernehmen</b>. Für mehrere Frequenzen wiederholen.</li>
 <li><b>Mehrere Erreger:</b> Stroboskop aus, dann sind die ruhigen Knotenlinien gut zu sehen. Messpunkt 1 auf eine Knotenlinie (bzw. eine Linie größter Bewegung) setzen und übernehmen. Das Programm misst die Wege zu den Erregern wie ein Lineal.</li>
 <li><b>Spalt, Mehrfachspalt:</b> Messpunkt 1 weit hinter den Spalt auf die erste ruhige Richtung (Spalt) bzw. die erste Nebenrichtung mit starker Bewegung (Mehrfachspalt) setzen. Der Winkel wird von der Mitte der Öffnung aus gemessen.</li>
 <li><b>Reflexion:</b> Messpunkt 1 auf die Richtung der reflektierten Wellenfront (senkrecht zu den reflektierten Wellenbergen) setzen.</li>
@@ -194,12 +198,13 @@ export default {
     gE.append(sMode, sF, sN, sD, sPh, sB, sG, sW, sA, el('div', { class: 'ctl' }, el('label', { style: 'grid-column:1/-1' }, 'Wassertiefe h'), el('div', { style: 'grid-column:1/-1' }, segH)));
     const gS = group('Stroboskop');
     const segS = segmented({ value: 'zeit', options: [{ value: 'aus', label: 'aus' }, { value: 'stand', label: 'Standbild' }, { value: 'zeit', label: 'Zeitlupe' }], onChange: v => { S.strobe = v; } });
-    gS.append(el('div', { class: 'ctl' }, el('div', { style: 'grid-column:1/-1' }, segS)), el('p', { class: 'muted', style: 'font-size:12.5px;margin:8px 0 0' }, 'Ohne Stroboskop flimmert das Bild. Nur die Knotenlinien bleiben ruhig.'));
+    gS.append(el('div', { class: 'ctl' }, el('div', { style: 'grid-column:1/-1' }, segS)), el('p', { class: 'muted', style: 'font-size:12.5px;margin:8px 0 0' }, 'Ohne Stroboskop flimmert das Bild. Nur die Knotenlinien bleiben ruhig.'),
+      el('div', { class: 'bar', style: 'margin-top:10px' }, button('Wellenbild aufnehmen', () => album.nimm(), 'btn small primary')));
     // Wellenlänge (immer)
     const gL = group('Wellenlänge messen');
     const sK = slider({ label: 'Wellenlängen k zwischen den Punkten', min: 1, max: 15, step: 1, value: S.k, onInput: v => { S.k = v; } });
     const dDs = display('Abstand der Punkte'), dL = display('λ = Abstand / k');
-    gL.append(sK, dDs, dL, el('div', { class: 'bar' }, button('λ übernehmen', () => takeLam(), 'btn small primary')));
+    gL.append(sK, dDs, dL, el('div', { class: 'bar' }, button('λ übernehmen', () => takeLam(), 'btn small')));
     // versuchsabhängige Messung an Punkt 1
     const gX = group('Messung an Messpunkt 1');
     const xInfo = el('p', { class: 'muted', style: 'font-size:12.5px;margin:0 0 8px' });
@@ -242,15 +247,39 @@ export default {
     const figC = el('div', { class: 'fig' }), figL = el('div', { class: 'fig' });
     const chC = new Chart(figC, { xlabel: 'f in Hz', ylabel: 'c in m/s', ymin: 0 }), chL = new Chart(figL, { xlabel: '1/f in s', ylabel: 'λ in cm' });
     const resC = el('div', { class: 'result' });
-    messwerte.append(
+    // Wellenbild: Blick auf den Schirm, mit Zentimeter-Lineal zum Ausmessen
+    function wellenbild() {
+      ensure(); updateH(); const model = host.M.model, roh = leinwand(NX, NY), rg = roh.getContext('2d'), im = rg.createImageData(NX, NY); paint(im, model); rg.putImageData(im, 0, 0);
+      const PX = 20, L = 74, c = leinwand(W_CM * PX + L, H_CM * PX + 66), g = c.getContext('2d'), X = x => L + (x + W_CM / 2) * PX, Y = y => (H_CM / 2 - y) * PX;
+      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(roh, L, 0, W_CM * PX, H_CM * PX);
+      lineal(g, L, H_CM * PX + 8, W_CM * PX, 0, W_CM, 5, 'cm', { farbe: '#14181c', schrift: 26 });
+      g.save(); g.translate(L - 8, H_CM * PX); g.rotate(-Math.PI / 2); g.strokeStyle = g.fillStyle = '#14181c'; g.lineWidth = 2; g.font = '500 26px "IBM Plex Sans", Helvetica, sans-serif'; g.textAlign = 'center'; g.beginPath(); g.moveTo(0, 0); g.lineTo(H_CM * PX, 0);
+      for (let k = 0; k <= H_CM; k++) { const gr = k % 5 === 0; g.moveTo(k * PX, 0); g.lineTo(k * PX, gr ? -14 : -7); if (gr && k && k < H_CM) g.fillText(k, k * PX, -20); } g.stroke(); g.restore();
+      for (const [x, y] of geo.src || []) { g.beginPath(); g.arc(X(x), Y(y), 8, 0, 7); g.fillStyle = '#1a1e22'; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#fff'; g.stroke(); }
+      const m = S.mode, D = [`f = ${fmt(S.f, 1)} Hz`, `Wassertiefe ${fmt(S.h * 1000, 0)} mm`];
+      if (m === 'erreger') { D.push(`${S.N} Erreger im Abstand ${fmt(S.d, 1)} cm`); if (S.dphi) D.push(`Δφ = ${S.dphi}°`); } else if (m === 'spalt') D.push(`Spaltbreite ${fmt(S.b, 1)} cm`); else if (m === 'hindernis') D.push(`Plattenbreite ${fmt(S.b, 1)} cm`);
+      else if (m === 'mehrfach') D.push(`${S.N} Öffnungen, je ${fmt(S.w, 1)} cm breit, Abstand ${fmt(S.g, 1)} cm`); else if (m === 'reflexion') D.push(`Einfallswinkel ${S.alpha}°`); else if (m === 'brechung') D.push(`Einfallswinkel ${S.alpha}°`, `flache Zone ${fmt(H_SHALLOW * 1000, 1)} mm`);
+      if (S.strobe === 'aus' && !model) D.push('ohne Stroboskop'); if (model) D.push('Modellfarben: rot Berg, blau Tal');
+      return { bild: c, titel: name(), daten: D.join(' · ') };
+    }
+    const album = bildsammlung({ name: 'wellenwanne', titel: 'Wellenbilder', knopf: 'Wellenbild aufnehmen', aufnehmen: wellenbild,
+      info: 'Jedes Bild hat ein Lineal am Rand. Damit lässt sich die Wellenlänge direkt im Bild messen, auch auf dem iPad mit dem Stift oder im Ausdruck. Für einen Vergleich nur eine Einstellung ändern und ein zweites Bild aufnehmen.',
+      leer: 'Noch keine Bilder. Versuch einstellen, dann „Wellenbild aufnehmen“.' });
+    const vL = vertiefung('Messreihe: Wellenlänge und Frequenz', 'c = λ·f mit den Messpunkten',
       el('div', { class: 'data' },
         el('div', { class: 'chartbox' }, el('h4', {}, 'Ausbreitungsgeschwindigkeit c über f'), figC, resC,
-          csvTools(() => ({ meta: ['Wellenwanne – Wellenlängen'], columns: [{ key: 'h', label: 'Tiefe in m' }, { key: 'f', label: 'f in Hz' }, { key: 'k', label: 'k' }, { key: 's', label: 'Abstand in cm' }, { key: 'lam', label: 'lambda in cm' }, { key: 'c', label: 'c in m/s' }], rows }), 'wellenwanne_wellenlaengen')),
+          csvTools(() => ({ columns: [{ key: 'h', label: 'Tiefe in m' }, { key: 'f', label: 'f in Hz' }, { key: 'k', label: 'k' }, { key: 's', label: 'Abstand in cm' }, { key: 'lam', label: 'λ in cm' }, { key: 'c', label: 'c in m/s' }], rows }), 'wellenwanne_wellenlaengen', { datei: false })),
         el('div', { class: 'chartbox' }, el('h4', {}, 'λ über 1/f'), figL,
           el('p', { class: 'muted', style: 'font-size:13px;margin:8px 0 0' }, 'Wäre c konstant, lägen die Punkte auf einer Ursprungsgeraden. Grau: Theorie für 6 mm Tiefe.'))),
-      el('div', { style: 'height:14px' }), el('h3', { style: 'margin-bottom:10px' }, 'Wellenlängen'), tbl,
-      el('div', { style: 'height:18px' }), el('h3', { style: 'margin-bottom:10px' }, 'Protokoll: Gangunterschiede und Winkel'), tblP,
-      el('div', { style: 'margin-top:8px' }, csvTools(() => ({ meta: ['Wellenwanne – Protokoll'], columns: [{ key: 'vers', label: 'Versuch' }, { key: 'was', label: 'Messung' }, { key: 'mess', label: 'gemessen' }, { key: 'erg', label: 'Ergebnis' }, { key: 'soll', label: 'Erwartung' }], rows: prot }), 'wellenwanne_protokoll')));
+      el('div', { style: 'height:14px' }), tbl);
+    const vP = vertiefung('Gangunterschiede und Winkel', 'Messungen an Messpunkt 1', tblP);
+    messwerte.append(album.el,
+      zuordnung({ titel: 'Was ändert sich im Bild?', info: 'Nehmt zu jeder Zeile zwei Bilder auf und vergleicht sie.', zeilen: [
+        { text: 'Der Spalt wird schmaler (Ebene Welle am Spalt)', opt: ['Die Welle läuft dahinter fast gerade weiter.', 'Die Welle breitet sich dahinter weiter zur Seite aus.', 'Die Wellenlänge wird kleiner.'], ok: 1, warum: 'Im schmalen Spalt liegen wenige Elementarwellen. Ist er schmaler als λ, entsteht fast eine Kreiswelle.' },
+        { text: 'Die Frequenz steigt (Kreiswelle)', opt: ['Die Wellenberge liegen enger zusammen.', 'Die Wellenberge liegen weiter auseinander.', 'Der Abstand der Berge bleibt gleich.'], ok: 0, warum: 'λ = c/f: Bei fast gleicher Geschwindigkeit wird λ kleiner.' },
+        { text: 'Zwei Erreger rücken weiter auseinander', opt: ['Es gibt weniger Knotenlinien.', 'Es gibt mehr Knotenlinien.', 'Die Knotenlinien verschwinden.'], ok: 1, warum: 'Der größte mögliche Gangunterschied ist der Abstand d. In ihn passen dann mehr halbe Wellenlängen.' },
+        { text: 'Die Welle läuft in flaches Wasser (Brechung)', opt: ['λ wird größer, f bleibt gleich.', 'λ wird kleiner, f bleibt gleich.', 'λ bleibt gleich, f wird kleiner.'], ok: 1, warum: 'Im flachen Wasser ist die Welle langsamer. Die Frequenz gibt der Erreger vor.' }] }),
+      vL, vP);
     const cols = { 4: '#86dcff', 6: '#f2ac74', 8: '#7fd6a0', 1.5: '#c7b6ff' };
     function redraw() {
       tbl.render(rows);

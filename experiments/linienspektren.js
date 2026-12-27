@@ -5,6 +5,8 @@
 //  Modell: Energieniveauschema mit Übergängen und ausgesandten Photonen.
 // ============================================================================
 import { viewHost } from '../js/lib/views.js';
+import { vertiefung, zuordnung } from '../js/lib/beobachten.js';
+import { bildsammlung, leinwand, lineal } from '../js/lib/foto.js';
 import { lamRGB, rgbStr, maxima, screenBins, binColor } from '../js/lib/optik.js';
 
 const HC = 1239.84;                                                     // h·c in eV·nm
@@ -147,7 +149,8 @@ export default {
 <li>Schirmabstand <i>a</i> einstellen und messen.</li>
 <li>Marker 1 auf eine Linie links, Marker 2 auf dieselbe Linie rechts ziehen. Ordnung <i>k</i> einstellen (meist 1).</li>
 <li><b>Messwert übernehmen.</b> Aus Δx folgen der Winkel und die Wellenlänge. Für alle gut sichtbaren Linien wiederholen.</li>
-<li>Die Messwerte mit den Vergleichsspektren vergleichen und Lampe X bestimmen.</li>
+<li><b>Spektrum aufnehmen</b> für jede Lampe und die Streifen vergleichen.</li>
+<li>Die Messwerte mit der Tabelle vergleichen und Lampe X bestimmen.</li>
 </ol>
 <div class="callout">Sicherheit: Quecksilberlampen senden auch UV-Licht aus. Nicht direkt in die Lampe blicken. Heiße Lampen erst nach dem Abkühlen anfassen.</div>`,
     theorie: `
@@ -204,7 +207,7 @@ ${LAMPS.map(L => `<tr><td>${L.name}</td><td>${L.lines.map(l => String(l.nm).repl
     const gM = group('Messung mit den Markern');
     const sK = slider({ label: 'Ordnung k', min: 1, max: 2, step: 1, value: 1, onInput: v => { S.k = v; S.ver++; } });
     const dDx = display('Δx (Marker 1 → 2)'), dLam = display('λ = g·sin α / k'), dE = display('E_Ph = h·c / λ');
-    gM.append(sK, dDx, dLam, dE, el('div', { class: 'bar' }, button('Messwert übernehmen', () => take(), 'btn small primary')),
+    gM.append(sK, dDx, dLam, dE, el('div', { class: 'bar' }, button('Spektrum aufnehmen', () => album.nimm(), 'btn small'), button('Messwert übernehmen', () => take(), 'btn small primary')),
       el('p', { class: 'muted', style: 'font-size:12.5px;margin:8px 0 0' }, 'Marker 1 auf eine Linie links, Marker 2 auf dieselbe Linie rechts. Ziehen oder Pfeiltasten (Umschalt = 1 mm).'));
     controls.append(gL, gA, gM);
 
@@ -215,23 +218,35 @@ ${LAMPS.map(L => `<tr><td>${L.name}</td><td>${L.lines.map(l => String(l.nm).repl
       { key: 'dx', label: 'Δx in mm', digits: 0 }, { key: 'al', label: 'α in °', digits: 2 }, { key: 'lam', label: 'λ in nm', digits: 1 }, { key: 'E', label: 'E_Ph in eV', digits: 2 }
     ], { onDelete: i => { rows.splice(i, 1); redraw(); } });
     const figB = el('div', { class: 'fig' }); const chB = new Chart(figB, { xlabel: '1/2² − 1/n²', ylabel: '1/λ in 1/µm' });
-    const resB = el('div', { class: 'result' }), resId = el('div', { class: 'result' });
-    messwerte.append(
-      el('div', { class: 'data' },
-        el('div', { class: 'chartbox' }, el('h4', {}, 'Wasserstoff: Balmer-Gerade'), figB, resB,
-          csvTools(() => ({ meta: ['Linienspektren – Gitter 600 Linien/mm'], columns: [{ key: 'lamp', label: 'Lampe' }, { key: 'a', label: 'a in m' }, { key: 'k', label: 'k' }, { key: 'dx', label: 'Delta x in mm' }, { key: 'al', label: 'alpha in Grad' }, { key: 'lam', label: 'lambda in nm' }, { key: 'E', label: 'E_Ph in eV' }], rows }), 'linienspektren_messreihe')),
-        el('div', { class: 'chartbox' }, el('h4', {}, 'Spektralanalyse: Welche Tabellenlinie passt?'), resId)),
+    const resB = el('div', { class: 'result' });
+    const album = bildsammlung({ name: 'linienspektren', titel: 'Spektren vergleichen', streifen: true, knopf: 'Spektrum aufnehmen', info: 'Nehmt jede Lampe mit denselben Einstellungen auf. Dann liegen gleiche Wellenlängen genau untereinander.',
+      aufnehmen: () => { if (!S.on) { toast('Die Lampe ist ausgeschaltet.'); return null; } const W = 1600, H = 130, c = leinwand(W, H + 56), g = c.getContext('2d'); g.fillStyle = '#0b0d0f'; g.fillRect(0, 0, W, H + 56); const acc = screenBins(lines(), G_TRUE, S.a, S.span, W, { kmax: 3, sigma: 1.1, gain: 2.4, bFrac: 0.3 });
+        for (let i = 0; i < W; i++) { const [r, gg, b] = binColor(acc, i, [10, 11, 13]); g.fillStyle = `rgb(${r},${gg},${b})`; g.fillRect(i, 0, 1.2, H); } lineal(g, 0, H + 4, W, -S.span / 20, S.span / 20, 10, 'cm', { schrift: 24 }); return { bild: c, titel: S.lamp.name, daten: `Gitter 600 Linien/mm · a = ${fmt(S.a, 2)} m` }; } });
+    // Energiestufen des Wasserstoffs aus den eigenen Messwerten
+    const stufen = el('div', { class: 'stufen' });
+    function zeichneStufen() {
+      const L = []; for (const r of rows.filter(r => r.lamp === 'H').sort((a, b) => a.E - b.E)) { const q = L.find(o => Math.abs(o.E - r.E) < 0.05); q ? q.e.push(r.E) : L.push({ E: r.E, lam: r.lam, e: [r.E] }); }
+      if (!L.length) { stufen.innerHTML = '<div class="empty">Messt die Linien der Wasserstofflampe. Jede Linie ergibt hier eine Energiestufe.</div>'; return; }
+      const Y = E => 270 - E / 3.4 * 230, z = [`<line x1="60" y1="${Y(0)}" x2="470" y2="${Y(0)}" stroke="#ece6dc" stroke-width="2"/><text x="478" y="${Y(0) + 5}">E₂</text><text x="52" y="${Y(0) + 5}" text-anchor="end">0</text>`]; let yt = 999;
+      L.forEach((o, i) => { const E = o.e.reduce((a, b) => a + b) / o.e.length, y = Y(E), x = 100 + i * 90; yt = Math.min(yt - 17, y + 5); z.push(`<line x1="60" y1="${y.toFixed(1)}" x2="470" y2="${y.toFixed(1)}" stroke="#86dcff" stroke-width="2"/><text x="478" y="${yt.toFixed(1)}">E₂ + ${fmt(E, 2)} eV</text><path d="M${x} ${y.toFixed(1)} V${Y(0) - 9} m-5 0 l5 9 l5 -9z" stroke="${rgbStr(o.lam, 40)}" fill="${rgbStr(o.lam, 40)}" stroke-width="3"/><text x="${x + 10}" y="${((y + Y(0)) / 2).toFixed(1)}">${fmt(o.lam, 0)} nm</text>`); });
+      stufen.innerHTML = `<svg viewBox="0 0 600 292" width="100%" role="img" aria-label="Energiestufen aus den gemessenen Linien" font-size="14" fill="#c9cfd3">${z.join('')}</svg>`;
+    }
+    messwerte.append(album.el,
+      el('div', { class: 'data' }, el('div', { class: 'chartbox' }, el('h4', {}, 'Energiestufen im Wasserstoffatom'), stufen, el('p', { class: 'klein', style: 'margin-top:10px' }, 'Jeder Pfeil ist eine gemessene Linie. Alle sichtbaren Linien enden auf derselben Stufe E₂. Die Länge des Pfeils ist die Photonenenergie h·f.')),
+        el('div', {}, el('div', { class: 'chartbox' }, el('h4', {}, 'Tabelle: stärkste Linien'), el('p', { class: 'klein' }, ...LAMPS.flatMap(L => [el('b', {}, L.short + ': '), L.lines.filter(l => l.w >= 0.1).map(l => Math.round(l.nm)).sort((a, b) => a - b).join(', ') + ' nm', el('br', {})]))),
+          el('div', { style: 'height:14px' }), zuordnung({ titel: 'Welches Gas ist in Lampe X?', info: 'Messt mindestens zwei Linien von Lampe X und vergleicht mit der Tabelle.', zeilen: [{ text: 'Lampe X enthält', opt: LAMPS.map(L => L.name.replace(/ \(.*/, '')), ok: () => LAMPS.findIndex(L => L.id === X.id), warum: 'Die Wellenlängen passen nur zu diesem Element.' }] }))),
       el('div', { style: 'height:14px' }), tbl,
-      el('div', { class: 'bar', style: 'margin-top:12px' }, button('Lampe X aufdecken', () => toast(`Lampe X ist ${X.name}.`, 5000))));
+      vertiefung('Balmer-Gerade', 'Rydberg-Konstante aus den Wasserstofflinien', el('div', { class: 'data' },
+        el('div', { class: 'chartbox' }, el('h4', {}, 'Wasserstoff: Balmer-Gerade'), figB, resB,
+          csvTools(() => ({ meta: ['Linienspektren – Gitter 600 Linien/mm'], columns: [{ key: 'lamp', label: 'Lampe' }, { key: 'a', label: 'a in m' }, { key: 'k', label: 'k' }, { key: 'dx', label: 'Delta x in mm' }, { key: 'al', label: 'alpha in Grad' }, { key: 'lam', label: 'lambda in nm' }, { key: 'E', label: 'E_Ph in eV' }], rows }), 'linienspektren_messreihe', { datei: false })),
+        )));
     function redraw() {
       tbl.render(rows);
       const hs = rows.filter(r => r.lamp === 'H').map(r => { const n = 3 + LAMPS[0].lines.reduce((b, l, i, a) => Math.abs(l.nm - r.lam) < Math.abs(a[b].nm - r.lam) ? i : b, 0); return [0.25 - 1 / n / n, 1000 / r.lam]; });
       const fits = []; let txt = '<span>Mindestens zwei H-Linien messen. Jede Linie wird ihrem Übergang n → 2 zugeordnet.</span>';
       if (hs.length >= 2) { const f = fit.propFit(hs.map(p => p[0]), hs.map(p => p[1])); if (f) { fits.push({ f: f.f, color: '#ab93ff' }); txt = `<div><span>Steigung = Rydberg-Konstante</span><br><b>R<sub>H</sub> = ${fmt(f.a, 2)}·10⁶ m⁻¹</b> <span>· Tabelle 10,97·10⁶ m⁻¹</span></div>`; } }
       chB.set([{ name: 'H-Linien', color: '#ff7a6a', mode: 'dot', points: hs }], fits); resB.innerHTML = txt;
-      // Zuordnung jeder Messung zur nächsten Tabellenlinie aller Elemente
-      if (!rows.length) { resId.innerHTML = '<span>Noch keine Messwerte.</span>'; return; }
-      resId.innerHTML = rows.map(r => { let best = null; for (const L of LAMPS) for (const l of L.lines) { const d = Math.abs(l.nm - r.lam); if (!best || d < best.d) best = { d, L, l }; } return `<div><span>${r.lamp}: ${fmt(r.lam, 1)} nm →</span> <b style="color:${rgbStr(best.l.nm, 40)}">${best.L.short} ${fmt(best.l.nm, 1)} nm</b> <span>(Abweichung ${fmt(best.d, 1)} nm)</span></div>`; }).join('');
+      zeichneStufen();
     }
     redraw();
     const calc = () => { const dx = Math.abs(S.m2 - S.m1), al = Math.atan(dx / 2 / 1000 / S.a), lam = (1e-3 / LPM) * Math.sin(al) / S.k * 1e9; return { dx, al, lam, E: HC / lam }; };

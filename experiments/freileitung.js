@@ -6,6 +6,7 @@
 //  Lampe: Glühfaden, R = R_n·(U/U_n)^0,45 (kalt kleiner). Eisenverluste je Trafo 0,25 W.
 // ============================================================================
 import { viewHost } from '../js/lib/views.js';
+import { beobachtungsreihe, vertiefung } from '../js/lib/beobachten.js';
 
 const R_I = 0.1, R_W = 0.15, P_FE = 0.25, U_N = 6, R_N = 12, U_BURN = 8.2;
 const TRAFO = { 0: 'ohne Trafo', 5: '1 : 5', 10: '1 : 10' };
@@ -80,7 +81,7 @@ export default {
 <p>Auf einem Brett ist eine lange Leitung aus dünnem Widerstandsdraht auf Isolatoren gespannt (Hin- und Rückleitung zusammen R_L = 0 … 40 Ω). Am Anfang liefert ein Netzgerät Wechselspannung, am Ende hängt eine Lampe 6 V / 3 W. Zwei Transformatoren können eingesetzt werden: einer am Anfang setzt die Spannung hoch, einer am Ende wieder herunter. Vier Messgeräte zeigen Effektivwerte von Spannung und Stromstärke am Netzgerät, am Anfang und am Ende der Leitung und an der Lampe.</p>
 <h3>Durchführung</h3>
 <ol>
-<li>Ohne Transformatoren, U₀ = 6 V, R_L = 20 Ω. Helligkeit der Lampe beobachten und alle Messwerte übernehmen.</li>
+<li>Ohne Transformatoren, U₀ = 6 V, R_L = 20 Ω. Helligkeit der Lampe beobachten und den Energiebalken behalten.</li>
 <li>Transformatoren 1 : 5 einsetzen und wiederholen. Danach 1 : 10.</li>
 <li>Für jede Schaltung den Leitungswiderstand verändern (0, 10, 20, 30, 40 Ω) und messen.</li>
 <li>Den Wirkungsgrad η = P_Lampe / P_ein für die drei Schaltungen vergleichen.</li>
@@ -129,7 +130,7 @@ export default {
   async mount({ stage, controls, messwerte, ui, Chart, csvTools, fit }) {
     const { el, group, slider, segmented, button, fmt, dataTable, toast, display, gauss } = ui;
     const S = { U0: 6, k: 0, RL: 20, on: true, burnt: false, r: null, ver: 0 };
-    const recalc = () => { S.r = solve(S.on ? S.U0 : 0, S.k, S.RL, S.burnt); if (!S.burnt && S.r.Ulamp > U_BURN) { S.burnt = true; S.r = solve(S.on ? S.U0 : 0, S.k, S.RL, true); toast('Die Lampe ist durchgebrannt. Spannung verkleinern und neue Lampe einsetzen.'); } S.ver++; };
+    let bereit = false; const recalc = () => { S.r = solve(S.on ? S.U0 : 0, S.k, S.RL, S.burnt); if (!S.burnt && S.r.Ulamp > U_BURN) { S.burnt = true; S.r = solve(S.on ? S.U0 : 0, S.k, S.RL, true); toast('Die Lampe ist durchgebrannt. Spannung verkleinern und neue Lampe einsetzen.'); } S.ver++; if (bereit) zeichneBand(); };
     // Messgeräte-Anzeige mit kleiner Schwankung (fest je Einstellung)
     let noise = {}; const nz = k => (noise[k] ??= 1 + gauss(0.004));
 
@@ -157,12 +158,25 @@ export default {
     const figE = el('div', { class: 'fig' }), figV = el('div', { class: 'fig' });
     const chE = new Chart(figE, { xlabel: 'R_L in Ω', ylabel: 'η in %' }), chV = new Chart(figV, { xlabel: 'I_L² in A²', ylabel: 'P_V in W' });
     const resE = el('div', { class: 'result' }), resV = el('div', { class: 'result' });
-    messwerte.append(
-      el('div', { class: 'data' },
+    const hell = P => P > 2.1 ? 'h' : P > 0.75 ? 'm' : 'd';
+    const stelle = (id, k, RL) => () => { S.burnt = false; segOn.set('an'); S.on = true; gQ.led(true); sU.set(6, true); segK.set(k); S.k = k; sR.set(RL, true); noise = {}; recalc(); reihe.melde(id, hell(S.r.Plamp)); };
+    const reihe = beobachtungsreihe({
+      titel: 'Wie hell ist die Lampe?', frage: 'Das Netzgerät bleibt immer auf 6 V. Vergleicht nur die Helligkeit der Lampe am Ende der Leitung.', antworten: [{ value: 'h', label: 'hell' }, { value: 'm', label: 'schwächer' }, { value: 'd', label: 'fast dunkel' }],
+      faelle: [{ id: 'k', text: 'Kurze Leitung (R_L = 0 Ω), ohne Transformatoren', tun: stelle('k', 0, 0), warum: 'In der Leitung geht nichts verloren.' }, { id: 'l', text: 'Lange Leitung (R_L = 20 Ω), ohne Transformatoren', tun: stelle('l', 0, 20), warum: 'Der größte Teil der Energie erwärmt die Leitung.' }, { id: 't', text: 'Lange Leitung (R_L = 20 Ω), Transformatoren 1 : 10', tun: stelle('t', 10, 20), warum: 'Dieselbe Leitung, aber die Stromstärke ist nur noch ein Zehntel.' }],
+      regel: { text: ['Ein Transformator erhöht die Spannung und macht die Stromstärke in der Leitung ', { opt: ['größer', 'kleiner'], ok: 1 }, '. Die Verlustleistung ist ', { opt: ['proportional zu I', 'proportional zu I²', 'unabhängig von I'], ok: 1 }, '. Bei zehnfacher Spannung sinkt sie deshalb auf ', { opt: ['ein Zehntel', 'ein Hundertstel'], ok: 1 }, '.'] }
+    });
+    // Wohin geht die Energie? Ein Balken je Schaltung: Lampe, Leitung, Transformatoren
+    const band = el('div', { class: 'eband' }); let bandV = '';
+    function zeichneBand() {
+      const jetzt = { cfg: S.k, RL: S.RL, live: true, ...powers(meas()) }, L = [...rows, ...(S.on ? [jetzt] : [])], k = JSON.stringify(L.map(r => [r.cfg, r.RL, r.Pin.toFixed(2)])); if (k === bandV) return; bandV = k;
+      band.innerHTML = L.map(r => { const s = Math.max(r.Pin, r.Pl + r.Pv, 1e-6), a = r.Pl / s * 100, b = r.Pv / s * 100, c = Math.max(0, 100 - a - b), t = (p, kl) => p > 0.4 ? `<i class="${kl}" style="width:${p.toFixed(1)}%">${p > 9 ? fmt(p, 0) + ' %' : ''}</i>` : ''; return `<div><span>${TRAFO[r.cfg]}, R_L = ${r.RL} Ω${r.live ? ' (jetzt)' : ''}</span><div class="bal" role="img" aria-label="Lampe ${fmt(a, 0)} Prozent, Leitung ${fmt(b, 0)} Prozent, Transformatoren ${fmt(c, 0)} Prozent">${t(a, 'la') + t(b, 'le') + t(c, 'tr')}</div></div>`; }).join('') || '<div class="empty">Das Netzgerät ist aus.</div>';
+    }
+    messwerte.append(reihe.el, el('div', { class: 'chartbox' }, el('h4', {}, 'Wohin geht die Energie?'), el('p', { class: 'klein eleg' }, el('i', { class: 'la' }), 'Lampe', el('i', { class: 'le' }), 'Wärme in der Leitung', el('i', { class: 'tr' }), 'Transformatoren'), band, el('div', { class: 'toolbar', style: 'margin-top:14px' }, button('Diesen Balken behalten', () => take(), 'btn small primary'))),
+      vertiefung('Messreihe: Wirkungsgrad und Verlustleistung', 'Mehrere Leitungswiderstände vergleichen', el('div', { class: 'data' },
         el('div', { class: 'chartbox' }, el('h4', {}, 'Wirkungsgrad über Leitungswiderstand'), figE, resE,
-          csvTools(() => ({ meta: ['Freileitung (Modell)', 'Lampe 6 V / 3 W'], columns: [{ key: 'cfgT', label: 'Schaltung' }, { key: 'U0', label: 'U0 in V' }, { key: 'RL', label: 'R_L in Ohm' }, { key: 'UA', label: 'U_Leitung in V' }, { key: 'IL', label: 'I_Leitung in A' }, { key: 'Pin', label: 'P_ein in W' }, { key: 'Pv', label: 'P_V in W' }, { key: 'Pl', label: 'P_Lampe in W' }, { key: 'eta', label: 'eta' }], rows: rows.map(r => ({ ...r, cfgT: TRAFO[r.cfg] })) }), 'freileitung_messreihe')),
-        el('div', { class: 'chartbox' }, el('h4', {}, 'Leitungsverlust über I_L²'), figV, resV)),
-      el('div', { style: 'height:14px' }), tbl);
+          csvTools(() => ({ meta: ['Freileitung (Modell)', 'Lampe 6 V / 3 W'], columns: [{ key: 'cfgT', label: 'Schaltung' }, { key: 'U0', label: 'U0 in V' }, { key: 'RL', label: 'R_L in Ohm' }, { key: 'UA', label: 'U_Leitung in V' }, { key: 'IL', label: 'I_Leitung in A' }, { key: 'Pin', label: 'P_ein in W' }, { key: 'Pv', label: 'P_V in W' }, { key: 'Pl', label: 'P_Lampe in W' }, { key: 'eta', label: 'eta' }], rows: rows.map(r => ({ ...r, cfgT: TRAFO[r.cfg] })) }), 'freileitung_messreihe', { datei: false })),
+        el('div', { class: 'chartbox' }, el('h4', {}, el('span', {}, 'Leitungsverlust über I_L²')), figV, resV)),
+      el('div', { style: 'height:14px' }), tbl));
     const CC = { 0: '#ff8a7a', 5: '#f2ac74', 10: '#7fd6a0' };
     function redraw() {
       tbl.render(rows);
@@ -172,6 +186,7 @@ export default {
         se.push({ name: TRAFO[k], color: CC[k], points: rs.map(r => [r.RL, r.eta * 100]) }, { color: CC[k], mode: 'dot', points: rs.map(r => [r.RL, r.eta * 100]) });
         const r20 = rs.find(r => r.RL === 20); if (r20) te += `<div><span>${TRAFO[k]}, R_L = 20 Ω</span><br><b>η = ${fmt(r20.eta * 100, 1)} %</b></div>`;
       }
+      if (S.r) zeichneBand();
       chE.set(se); resE.innerHTML = te || '<span>Je Schaltung mehrere Leitungswiderstände messen.</span>';
       const sv = [], fv = []; let tv = '';
       const byR = [...new Set(rows.map(r => r.RL))];
@@ -189,7 +204,7 @@ export default {
       rows.push({ cfg: S.k, U0: S.U0, RL: S.RL, UA: m.UA, IL: m.IL, ...p }); redraw();
       toast(`Übernommen: ${TRAFO[S.k]}, R_L = ${S.RL} Ω, η = ${fmt(p.eta * 100, 1)} %`);
     }
-    recalc();
+    bereit = true; recalc();
 
     // ======================= Ansicht 2D =======================
     async function view2d(box, MM) {

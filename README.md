@@ -9,12 +9,14 @@ Durchführbar: Federpendel, Wellenwanne, Fadenstrahlrohr, Doppelspalt, Gitter, M
 
 - `index.html`, `css/style.css` – Rahmen
 - `js/registry.js` – Liste aller Versuche (Status `bereit` schaltet einen Versuch frei)
-- `js/app.js` – Startseite, Routing (`#<id>`), Reiter
+- `js/app.js` – Startseite, Routing (`#<id>`), Reiter, Protokoll als PDF
+- `js/kern.js` – je Versuch Leitfrage, Kern und Art der Auswertung (beobachten, Bilder auswerten, messen)
+- `js/lib/beobachten.js` – Beobachtungsreihe (vermuten, durchführen, Merksatz), Zuordnungsaufgaben; `js/lib/foto.js` – Fotos der Bühne, Bildsammlung mit Notizen, Lineal
 - `js/lib/` – Bausteine: 3D-Labor mit Modell-Bausteinen (Pfeile, Beschriftungen, Leuchtpunkte), Umschalter 2D/3D und Real/Modell (`views.js`), Diagramm, Ausgleichsrechnung, CSV, Bedienelemente
 - `js/lib/bild.js` – Bildaufbau der 3D-Ansichten: Laborraum, Tischspiegelung, weiche Schatten, Umgebungsverdeckung; drei Grafikstufen (`?qualitaet=0|1|2`, sonst automatisch)
 - `js/lib/geraete.js` – Laborgeräte (Stativ, Spule, Oszilloskop, Multimeter, Flamme …), `js/lib/tief.js` – echte Indizes für U_A, P_ein …
 - `raum/` – Panorama des Laborraums und Tischplatte (selbst gerendert)
-- `bilder/` – Kopfbilder je Versuch (KI-generiert)
+- `bilder/` – Kopfbilder je Versuch (KI-generiert), `bilder/labor/` – Kachelbilder der Startseite, aufgenommen in den 3D-Aufbauten
 - `experiments/<id>.js` – je ein Versuch; Vorlage `experiments/_vorlage.js`
 - `lib/three/` – Three.js r169 (MIT-Lizenz) lokal, `fonts/` – Archivo und IBM Plex (SIL OFL) lokal
 

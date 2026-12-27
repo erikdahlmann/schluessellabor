@@ -6,6 +6,8 @@
 //  Modell: Feldlinien, Flächennormale, Fluss, Geschwindigkeit der Leiterseiten, Elektronen.
 // ============================================================================
 import { viewHost } from '../js/lib/views.js';
+import { beobachtungsreihe, vertiefung } from '../js/lib/beobachten.js';
+import { bildsammlung, schirm } from '../js/lib/foto.js';
 
 const B_MAG = 0.080 * (1 + (Math.random() * 0.06 - 0.03)), AREA0 = 0.05 * 0.04;   // T, m² (5 cm × 4 cm)
 const K_HH = 0.69e-3, B_EARTH = 19.6e-6;                                       // Helmholtzspulen T/A, Horizontalkomponente Erdfeld
@@ -89,7 +91,7 @@ export default {
 <h3>Durchführung</h3>
 <ol>
 <li>Motor mit kleiner Drehfrequenz starten und die Spannung am Oszilloskop beobachten. Passende Zeit- und Spannungsablenkung wählen.</li>
-<li>Bei der Stellung der Spule, in der die Spannung null ist, kurz anhalten: Wie steht die Spule zu den Feldlinien?</li>
+<li><b>Zeit anhalten:</b> In welcher Stellung der Spule ist die Spannung null, in welcher am größten? Im Tab „Beobachtung &amp; Auswertung“ hält der Versuch auf Knopfdruck in vier Stellungen an.</li>
 <li>Bild anhalten. Die gelben Cursor auf Maximum und Minimum ziehen (ΔU = 2·Û), die blauen auf zwei gleiche Stellen im Abstand einer Periode (Δt = T). <b>Messwert übernehmen.</b> Für f = 1 … 10 Hz und mit anderen Spulen wiederholen.</li>
 <li>Lampe zuschalten. Die Antriebsleistung beobachten.</li>
 <li>Auf Kommutator umschalten und den Verlauf der Spannung vergleichen.</li>
@@ -154,7 +156,8 @@ export default {
     const gA = group('Antrieb', { led: true }); gA.led(true);
     const cRun = check({ label: 'Motor läuft', checked: true, onChange: v => { S.run = v; gA.led(v); } });
     const sF = slider({ label: 'Drehfrequenz f', min: 0.2, max: 10, step: 0.1, value: S.f, unit: 'Hz', digits: 1, onInput: v => { S.f = v; } });
-    gA.append(cRun, sF);
+    const bPause = button('Zeit anhalten', () => { S.pause = !S.pause; bPause.textContent = S.pause ? 'Weiterlaufen lassen' : 'Zeit anhalten'; }); const dMom = display('Spannung in diesem Moment');
+    gA.append(cRun, sF, el('div', { class: 'bar' }, bPause), dMom);
     const gF = group('Magnetfeld');
     const segF = segmented({ value: 'mag', options: [{ value: 'mag', label: 'Dauermagnet' }, { value: 'hh', label: 'Helmholtzspulen' }, { value: 'earth', label: 'Erdmagnetfeld' }], onChange: v => { S.field = v; sIhh.hidden = v !== 'hh'; } });
     const sIhh = slider({ label: 'Strom in den Helmholtzspulen', min: 0, max: 5, step: 0.1, value: S.Ihh, unit: 'A', digits: 1, onInput: v => { S.Ihh = v; } }); sIhh.hidden = true;
@@ -171,8 +174,8 @@ export default {
     const segT = segmented({ value: 0.1, options: [{ value: 0.02, label: '20 ms/Div' }, { value: 0.05, label: '50 ms' }, { value: 0.1, label: '100 ms' }, { value: 0.2, label: '200 ms' }], onChange: v => { S.tdiv = v; } });
     const dU = display('ΔU zwischen den Cursorn'), dT = display('Δt zwischen den Cursorn');
     const bFrz = button('Bild anhalten', () => { S.frozen = !S.frozen; if (S.frozen) S.snap = { buf: S.buf.slice(), t: S.t }; bFrz.textContent = S.frozen ? 'Bild weiterlaufen lassen' : 'Bild anhalten'; });
-    gO.append(el('div', { class: 'ctl' }, el('div', { style: 'grid-column:1/-1' }, segV)), el('div', { class: 'ctl' }, el('div', { style: 'grid-column:1/-1' }, segT)), el('div', { class: 'bar' }, bFrz), dU, dT,
-      el('div', { class: 'bar' }, button('Messwert übernehmen', () => take(), 'btn small primary')),
+    gO.append(el('div', { class: 'ctl' }, el('div', { style: 'grid-column:1/-1' }, segV)), el('div', { class: 'ctl' }, el('div', { style: 'grid-column:1/-1' }, segT)), el('div', { class: 'bar' }, bFrz, button('Schirmbild aufnehmen', () => album.nimm(), 'btn small primary')), dU, dT,
+      el('div', { class: 'bar' }, button('Messwert übernehmen', () => take())),
       el('p', { class: 'muted', style: 'font-size:12.5px;margin:8px 0 0' }, 'Im 2D-Aufbau: Bild anhalten, die gelben Cursor auf Maximum und Minimum ziehen (ΔU = 2·Û), die blauen auf zwei gleiche Stellen einer Periode (Δt = T).'));
     controls.append(gA, gF, gS, gO);
 
@@ -184,12 +187,24 @@ export default {
     const figF = el('div', { class: 'fig' }), figN = el('div', { class: 'fig' });
     const chF = new Chart(figF, { xlabel: 'f in Hz', ylabel: 'Û in V' }), chN = new Chart(figN, { xlabel: 'N', ylabel: 'Û/f in V·s' });
     const resF = el('div', { class: 'result' }), resN = el('div', { class: 'result' });
-    messwerte.append(
+    // Zeit anhalten in einer bestimmten Stellung der Spule
+    const halte = grad => { S.pause = true; S.run = true; cRun.set(true); if (S.comm) { S.comm = false; segC.set('ring'); } const z = grad * Math.PI / 180, um = Math.floor(S.phi / (2 * Math.PI)) * 2 * Math.PI; let ziel = um + z; if (ziel <= S.phi) ziel += 2 * Math.PI;
+      const h = 0.002; while (S.phi < ziel - 1e-6) { const d = Math.min(ziel - S.phi, omega() * h); S.phi += d; S.t += d / omega(); S.buf.push([S.t, Uof(S.phi), S.phi]); } bPause.textContent = 'Weiterlaufen lassen'; };
+    const reihe = beobachtungsreihe({
+      titel: 'Stellung der Spule und Spannung', frage: 'Der Versuch hält in der gewählten Stellung an. Schaut auf die Spule und auf das rechte Ende der Kurve am Oszilloskop.', knopf: 'Anhalten in dieser Stellung',
+      antworten: [{ value: '0', label: 'null' }, { value: '+', label: 'am größten, positiv' }, { value: '-', label: 'am größten, negativ' }],
+      faelle: [[0, 'Spulenfläche quer zu den Feldlinien (φ = 0°)', '0', 'Der Fluss ist am größten, ändert sich in diesem Moment aber nicht.'], [90, 'eine Vierteldrehung weiter (φ = 90°)', '+', 'Der Fluss ist null und ändert sich am schnellsten.'], [180, 'eine halbe Drehung weiter (φ = 180°)', '0', 'Wieder größter Fluss, nur von der anderen Seite der Spule.'], [270, 'drei Viertel gedreht (φ = 270°)', '-', 'Der Fluss ändert sich wieder am schnellsten, jetzt in die andere Richtung.']]
+        .map(([g, text, u, warum]) => ({ id: 'w' + g, text, warum, tun: () => { halte(g); reihe.melde('w' + g, u); } })),
+      regel: { text: ['Die Spannung hängt davon ab, wie ', { opt: ['groß der Fluss ist', 'schnell sich der Fluss ändert'], ok: 1 }, '. Quer zu den Feldlinien ist der Fluss am größten und die Spannung ', { opt: ['null', 'am größten'], ok: 0 }, '. Bei gleichmäßiger Drehung entsteht deshalb eine ', { opt: ['Gleichspannung', 'sinusförmige Wechselspannung'], ok: 1 }, '. Dreht man schneller, wird die Amplitude ', { opt: ['größer', 'kleiner'], ok: 0 }, ' und die Periodendauer ', { opt: ['größer', 'kleiner'], ok: 1 }, '.'] }
+    });
+    const album = bildsammlung({ name: 'generator', titel: 'Schirmbilder', knopf: 'Schirmbild aufnehmen', info: 'Vergleicht zum Beispiel langsame und schnelle Drehung oder Schleifringe und Kommutator. Zeit- und Spannungsablenkung dabei nicht verändern.',
+      aufnehmen: () => { const Q = S.frozen && S.snap ? S.snap : S, w = S.tdiv * 10; return { bild: schirm([{ farbe: '#7dffb8', punkte: Q.buf.filter(p => Q.t - p[0] <= w).map(p => [10 - (Q.t - p[0]) / S.tdiv, p[1] / S.vdiv]) }]), titel: S.comm ? 'Kommutator' : 'Schleifringe', daten: `f = ${fmt(S.f, 1)} Hz · N = ${S.N} · ${srcName()} · ${fmt(S.vdiv, S.vdiv < 0.1 ? 2 : S.vdiv < 1 ? 1 : 0)} V/Div · ${fmt(S.tdiv * 1000, 0)} ms/Div${S.gain > 1 ? ' · Verstärker ×10' : ''}` }; } });
+    messwerte.append(reihe.el, album.el, vertiefung('Messreihe: Amplitude und Drehfrequenz', 'Û ist proportional zu f und N; B bestimmen',
       el('div', { class: 'data' },
         el('div', { class: 'chartbox' }, el('h4', {}, 'Û über f (je Spule)'), figF, resF,
-          csvTools(() => ({ meta: ['Generator', 'A = 20 cm^2 (200/400/800 Wdg.), 42 cm^2 (8000 Wdg.)'], columns: [{ key: 'src', label: 'Feld' }, { key: 'N', label: 'N' }, { key: 'f', label: 'f in Hz' }, { key: 'T', label: 'T in s' }, { key: 'U', label: 'U_hat in V' }], rows }), 'generator_messreihe')),
+          csvTools(() => ({ meta: ['Generator', 'A = 20 cm^2 (200/400/800 Wdg.), 42 cm^2 (8000 Wdg.)'], columns: [{ key: 'src', label: 'Feld' }, { key: 'N', label: 'N' }, { key: 'f', label: 'f in Hz' }, { key: 'T', label: 'T in s' }, { key: 'U', label: 'U_hat in V' }], rows }), 'generator_messreihe', { datei: false })),
         el('div', { class: 'chartbox' }, el('h4', {}, 'Û/f über N'), figN, resN)),
-      el('div', { style: 'height:14px' }), tbl);
+      el('div', { style: 'height:14px' }), tbl));
     const cols = { 200: '#86dcff', 400: '#f2ac74', 800: '#7fd6a0' };
     const srcName = () => ({ mag: 'Dauermagnet', hh: `Helmholtz ${fmt(S.Ihh, 1)} A`, earth: 'Erdfeld' })[S.field];
     function redraw() {
@@ -369,9 +384,9 @@ export default {
       raf = requestAnimationFrame(loop);
       const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
       const n = 6;
-      for (let i = 0; i < n; i++) { if (S.run) S.phi += omega() * dt / n; S.t += dt / n; S.buf.push([S.t, S.run ? Uof(S.phi) : 0, S.phi]); }
+      if (!S.pause) for (let i = 0; i < n; i++) { if (S.run) S.phi += omega() * dt / n; S.t += dt / n; S.buf.push([S.t, S.run ? Uof(S.phi) : 0, S.phi]); }
       while (S.buf.length && S.t - S.buf[0][0] > 2.2) S.buf.shift();
-      slow += dt; if (slow > 0.2) { slow = 0; dU.set(`${fmt(cursorDU(), 2)} V`); dT.set(`${fmt(cursorDT() * 1000, 0)} ms`); }
+      slow += dt; if (slow > 0.2) { slow = 0; dMom.set(`${fmt(S.run ? Uof(S.phi) / S.gain : 0, Uhat() / S.gain < 0.1 ? 4 : 2)} V`); dU.set(`${fmt(cursorDU(), 2)} V`); dT.set(`${fmt(cursorDT() * 1000, 0)} ms`); }
     }
     raf = requestAnimationFrame(loop);
     return { destroy() { cancelAnimationFrame(raf); host.destroy(); chF.destroy(); chN.destroy(); } };

@@ -5,6 +5,7 @@
 //  Physik: m_eff·ÿ = −D·y − b·ẏ  mit  m_eff = m + m_F/3  (reale Feder hat Masse)
 // ============================================================================
 import { viewHost } from '../js/lib/views.js';
+import { beobachtungsreihe, zuordnung } from '../js/lib/beobachten.js';
 
 const G = 9.81;
 const SPRINGS = [
@@ -85,6 +86,7 @@ export default {
 <li>Pendelkörper um wenige Zentimeter nach unten auslenken – per Schieberegler oder direkt mit der Maus im 3D-Aufbau ziehen – und loslassen.</li>
 <li>Messung starten (z. B. 10 s bei Δt = 20 ms). Aus den Nulldurchgängen wird die Periodendauer bestimmt.</li>
 <li><b>T übernehmen</b>: Der Wert erscheint in der Messreihe. Masse schrittweise erhöhen (50 g … 500 g) und wiederholen.</li>
+<li>Bei der Aufnahme zwischen y(t), v(t), a(t) und Energie umschalten und dieselben Zeitpunkte vergleichen.</li>
 <li>Teilversuch 2: Masse konstant, verschiedene Federn. Teilversuch 3: Anfangsauslenkung variieren.</li>
 <li>Zum Vergleich mit der Handmessung die <b>Stoppuhr</b> nutzen (10 Perioden) – Reaktionszeiten streuen wie im echten Versuch.</li>
 </ol>
@@ -177,16 +179,42 @@ export default {
     const segT = ui.segmented({ value: 'T2', options: [{ value: 'T', label: 'T(m)' }, { value: 'T2', label: 'T²(m)' }, { value: 'sq', label: '√(m/D)' }], onChange: v => { tView = v; drawT(); } });
     const bTake = button('T in Messreihe übernehmen', () => {
       if (!lastT) { toast('Erst eine Messung mit mindestens zwei Perioden aufnehmen.'); return; }
-      rows.push({ meth: 'Sensor', feder: S.spring.id, D: S.spring.D, ...lastT }); tbl.render(rows); drawT(); toast('Periodendauer übernommen.');
+      rows.push({ meth: 'Sensor', feder: S.spring.id, D: S.spring.D, ...lastT }); tbl.render(rows); drawT(); vergleiche(); toast('Periodendauer übernommen.');
     }, 'btn small primary');
-    messwerte.append(el('div', { class: 'data' },
-      el('div', { class: 'chartbox' }, el('h4', {}, 'Zeit-Ort-Diagramm (Ultraschallsensor)'), figY, resY,
+    // v und a aus der Aufnahme: in einem gleitenden Fenster eine Parabel anpassen
+    let yView = 'y';
+    function ableiten() {
+      const d = S.data, n = d.length; if (n < 9) return []; const dt = d[1][0] - d[0][0], h = Math.max(2, Math.min(12, Math.round(0.11 * 2 * Math.PI / omega() / dt))), o = [];
+      let s2 = 0, s4 = 0; for (let k = -h; k <= h; k++) { s2 += k * k; s4 += k ** 4; } const N = 2 * h + 1, q = N * s4 - s2 * s2;
+      for (let i = h; i < n - h; i++) { let a0 = 0, a1 = 0, a2 = 0; for (let k = -h; k <= h; k++) { const y = d[i + k][2]; a0 += y; a1 += k * y; a2 += k * k * y; } const c = (N * a2 - s2 * a0) / q; o.push([d[i][0], (a0 - c * s2) / N, a1 / s2 / dt, 2 * c / dt / dt]); }
+      return o;
+    }
+    const segY = ui.segmented({ value: 'y', options: [{ value: 'y', label: 'y(t)' }, { value: 'v', label: 'v(t)' }, { value: 'a', label: 'a(t)' }, { value: 'E', label: 'Energie' }], onChange: v => { yView = v; drawY(); } });
+    // Die Messreihe selbst zeigt, ob nur eine Größe verändert wurde
+    const reihe = beobachtungsreihe({
+      titel: 'Wovon hängt die Periodendauer ab?', frage: 'Plant selbst: Eine Zeile wird frei, sobald eure Messreihe zwei Messungen enthält, die sich nur in dieser einen Größe unterscheiden.', kopf: 'Verändert wird nur …', antworten: [{ value: 'g', label: 'T wird größer' }, { value: '=', label: 'T bleibt gleich' }, { value: 'k', label: 'T wird kleiner' }],
+      faelle: [{ id: 'm', text: 'die Masse (größer)', warum: 'Mehr Masse ist träger und schwingt langsamer.' }, { id: 'D', text: 'die Feder (härter)', warum: 'Eine härtere Feder zieht stärker zurück.' }, { id: 'A', text: 'die Auslenkung (größer)', warum: 'Der Weg ist länger, aber auch die Kraft und damit die Geschwindigkeit sind größer.' }],
+      regel: { text: ['Vierfache Masse bedeutet ', { opt: ['doppelte', 'vierfache', 'gleiche'], ok: 0 }, ' Periodendauer. Die Rückstellkraft ist proportional zur ', { opt: ['Auslenkung', 'Geschwindigkeit'], ok: 0 }, ', deshalb ist die Schwingung harmonisch.'] }
+    });
+    function vergleiche() {
+      const R = rows.filter(r => r.meth === 'Sensor'); for (const a of R) for (const b of R) { const dm = b.m > a.m + 0.03, gm = Math.abs(a.m - b.m) < 0.001, gF = a.feder === b.feder, gA = Math.abs(a.A - b.A) < 0.012; if (dm && gF && gA) reihe.melde('m', 'g'); if (gm && gA && b.D > a.D) reihe.melde('D', 'k'); if (gm && gF && b.A > a.A + 0.015) reihe.melde('A', '='); }
+    }
+    messwerte.append(reihe.el, el('div', { class: 'data' },
+      el('div', { class: 'chartbox' }, el('h4', {}, el('span', {}, 'Aufnahme'), segY), figY, resY,
         el('div', { class: 'toolbar' }, bTake),
         csvTools(() => ({ meta: [`Federpendel – Feder ${S.spring.id} (Nennwert ${S.spring.D} N/m), m = ${S.m * 1000} g`, 'y: Auslenkung aus der Ruhelage, positiv nach unten'], columns: [{ key: 't', label: 't in s' }, { key: 'd', label: 'Abstand d in m' }, { key: 'y', label: 'y in m' }], rows: S.data.map(p => ({ t: p[0], d: p[1], y: p[2] })) }), 'federpendel_zeit-ort')),
       el('div', { class: 'chartbox' }, el('h4', {}, el('span', {}, 'Messreihe'), segT), figT, resT,
-        csvTools(() => ({ meta: ['Federpendel – Messreihe Periodendauer'], columns: [{ key: 'meth', label: 'Methode' }, { key: 'feder', label: 'Feder' }, { key: 'D', label: 'D Nennwert in N/m' }, { key: 'm', label: 'm in kg' }, { key: 'T', label: 'T in s' }, { key: 'sT', label: 'Delta T in s' }, { key: 'A', label: 'Amplitude in m' }], rows }), 'federpendel_messreihe'))),
-      el('div', { style: 'height:14px' }), tbl);
-    function drawY() { chY.set([{ points: S.data.map(p => [p[0], p[2] * 100]), color: '#86dcff' }]); }
+        csvTools(() => ({ meta: ['Federpendel – Messreihe Periodendauer'], columns: [{ key: 'meth', label: 'Methode' }, { key: 'feder', label: 'Feder' }, { key: 'D', label: 'D Nennwert in N/m' }, { key: 'm', label: 'm in kg' }, { key: 'T', label: 'T in s' }, { key: 'sT', label: 'Delta T in s' }, { key: 'A', label: 'Amplitude in m' }], rows }), 'federpendel_messreihe', { datei: false }))),
+      el('div', { style: 'height:14px' }), tbl,
+      zuordnung({ titel: 'Ort, Geschwindigkeit und Energie vergleichen', info: 'Schaltet bei der Aufnahme zwischen y, v, a und Energie um und vergleicht dieselben Zeitpunkte.', zeilen: [
+        { text: 'Am unteren Umkehrpunkt ist die Geschwindigkeit', opt: ['null', 'am größten'], ok: 0 }, { text: 'Am unteren Umkehrpunkt ist der Betrag der Beschleunigung', opt: ['null', 'am größten'], ok: 1, warum: 'Dort ist die Rückstellkraft am größten.' },
+        { text: 'Beim Durchgang durch die Ruhelage ist die kinetische Energie', opt: ['null', 'am größten'], ok: 1 }, { text: 'Die Summe der Energien', opt: ['schwankt mit der Schwingung', 'bleibt fast gleich und nimmt langsam ab'], ok: 1, warum: 'Die Abnahme kommt von der Reibung.' }] }));
+    function drawY() {
+      chY.o.includeZero = true; if (yView === 'y') { chY.o.ylabel = 'y in cm'; chY.set([{ points: S.data.map(p => [p[0], p[2] * 100]), color: '#86dcff' }]); return; }
+      const a = ableiten();
+      if (yView === 'v') { chY.o.ylabel = 'v in m/s'; chY.set([{ points: a.map(p => [p[0], p[2]]), color: '#7fd6a0' }]); } else if (yView === 'a') { chY.o.ylabel = 'a in m/s²'; chY.set([{ points: a.map(p => [p[0], p[3]]), color: '#ffd27a' }]); }
+      else { const D = S.spring.D, m = meff(), K = a.map(p => [p[0], 500 * m * p[2] ** 2]), Q = a.map(p => [p[0], 500 * D * p[1] ** 2]); chY.o.ylabel = 'E in mJ'; chY.set([{ points: K, color: '#86dcff', name: 'E_kin' }, { points: Q, color: '#f2ac74', name: 'E_pot' }, { points: K.map((p, i) => [p[0], p[1] + Q[i][1]]), color: '#c7b6ff', name: 'Summe' }]); }
+    }
     function drawT() {
       const sel = rows.filter(r => !r._bad); const feds = [...new Set(sel.map(r => r.feder))];
       const cols = { A: '#86dcff', B: '#f2ac74', C: '#ab93ff', D: '#7fd6a0' };

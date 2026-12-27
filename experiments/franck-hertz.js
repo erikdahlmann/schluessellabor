@@ -9,6 +9,7 @@
 //  Röhre entstehen sichtbare Leuchtschichten, die mit wachsender Spannung zur Kathode wandern.
 // ============================================================================
 import { viewHost } from '../js/lib/views.js';
+import { zuordnung } from '../js/lib/beobachten.js';
 
 const GASES = {
   hg: { id: 'hg', name: 'Quecksilber (Hg)', EA: 4.89, UK: 2.0 + (Math.random() * 0.4 - 0.2), Umax: 30, Ug: 1.5, UgMax: 3, oven: true, Iscale: 1.0e-10, sat: 22, ramp: 2.2, flash: '#b98cff' },
@@ -135,7 +136,7 @@ export default {
 <li>Ofen auf ca. 180 °C heizen und warten, bis die Temperatur stabil ist (hier verkürzt).</li>
 <li>Gegenspannung auf 1,5 V stellen.</li>
 <li><b>Rampe starten</b>: <i>U<sub>B</sub></i> läuft von 0 bis 30 V, der XY-Schreiber zeichnet <i>I<sub>A</sub>(U<sub>B</sub>)</i>. Alternativ <i>U<sub>B</sub></i> von Hand verstellen und einzelne Punkte übernehmen.</li>
-<li>Die Lage der Maxima ablesen (wird zusätzlich automatisch bestimmt) und die Abstände berechnen.</li>
+<li>Die Lage der Maxima ablesen (mit dem Marker im Diagramm) und die Abstände berechnen.</li>
 <li>Variation: Ofentemperatur und Gegenspannung verändern und die Kurvenform vergleichen.</li>
 </ol>
 <div class="callout">Sicherheit: Der Ofen wird über 200 °C heiß. Bei zu niedriger Temperatur und hoher Spannung kann eine Gasentladung zünden (blaues Leuchten) – sofort die Spannung verringern, sonst wird die Röhre beschädigt.</div>`,
@@ -234,12 +235,15 @@ export default {
       el('p', { class: 'muted', style: 'font-size:12.5px;margin:6px 0 0' }, 'Marker langsam verschieben, bis I_A am größten ist. Dann übernehmen. So alle Maxima der Kurve setzen.'));
     messwerte.append(
       el('div', { class: 'data' },
-        el('div', { class: 'chartbox' }, el('h4', {}, 'Kennlinie I_A(U_B)'), figK, mkBox,
+        el('div', { class: 'chartbox' }, el('h4', {}, el('span', {}, 'Kennlinie I_A(U_B)')), figK, mkBox,
           csvTools(() => ({ meta: shown ? [`Franck-Hertz – ${shown.name}`] : [], columns: [{ key: 'U', label: 'U_B in V' }, { key: 'I', label: 'I_A in nA' }], rows: shown ? shown.pts.map(p => ({ U: p[0], I: p[1] })) : points.map(p => ({ U: p[0], I: p[1] })) }), 'franck-hertz_kennlinie')),
         el('div', { class: 'chartbox' }, el('h4', {}, 'Auswertung: Lage der Maxima'), figM, resM)),
       el('div', { style: 'height:14px' }),
       el('div', { class: 'data' }, el('div', {}, el('h3', { style: 'margin-bottom:10px' }, 'Maxima der letzten Kennlinie'), tblMax),
-        el('div', {}, el('h3', { style: 'margin-bottom:10px' }, 'Alle Kennlinien'), tblRuns)));
+        el('div', {}, el('h3', { style: 'margin-bottom:10px' }, 'Alle Kennlinien'), tblRuns)),
+      zuordnung({ titel: 'Die Kurve deuten', zeilen: [
+        { text: 'Der Strom fällt nach einem Maximum, weil die Elektronen', opt: ['im Gas stecken bleiben', 'ihre Energie an Atome abgeben und das Gegenfeld nicht mehr schaffen', 'von der Kathode nicht mehr nachkommen'], ok: 1 }, { text: 'Beim zweiten Maximum hat ein Elektron schon', opt: ['einmal Energie abgegeben', 'zweimal Energie abgegeben'], ok: 0, warum: 'Danach reicht die Energie für einen zweiten unelastischen Stoß.' },
+        { text: 'Die gleichen Abstände zeigen, dass Atome', opt: ['beliebige Energien aufnehmen', 'nur bestimmte Energieportionen aufnehmen'], ok: 1 }] }));
     function findMax(pts, minU) {
       if (pts.length < 20) return [];
       const ys = pts.map(p => p[1]); const sm = ys.map((_, i) => { let s = 0, c = 0; for (let j = -4; j <= 4; j++) { const v = ys[i + j]; if (v != null) { s += v; c++; } } return s / c; });

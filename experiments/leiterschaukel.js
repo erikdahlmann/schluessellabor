@@ -8,6 +8,7 @@
 //  µV-Verstärker ×10⁴, Messwerterfassung mit U(t) und v(t) (Ultraschallsensor).
 // ============================================================================
 import { viewHost } from '../js/lib/views.js';
+import { beobachtungsreihe, vertiefung } from '../js/lib/beobachten.js';
 
 const G = 9.81, MASS = 0.015, LW = 0.20, L_PER = 0.030, IMAX = 6;    // kg, m (Drahtlänge), m je Magnet, A
 const B0 = 0.100 * (1 + (Math.random() * 0.08 - 0.04));               // T, je Aufbau etwas anders
@@ -125,17 +126,18 @@ export default {
 <p>An einer Stativstange hängt eine Schaukel aus zwei dünnen Drähten und einem Kupferstab. Die Drähte führen den Strom vom Netzgerät zum Stab. Der Hufeisenmagnet liegt auf der Seite: Ein Schenkel ist oben, einer unten, der Stab hängt in der Mitte dazwischen. Mehrere gleiche Magnete nebeneinander verlängern das Stück des Stabs, das im Feld liegt.</p>
 <h3>Durchführung</h3>
 <ol>
-<li>Netzgerät auf 0 A stellen und einschalten. Die Schaukel hängt senkrecht.</li>
+<li><b>Richtungen untersuchen:</b> In der Tabelle im Tab „Beobachtung &amp; Auswertung“ zuerst eine Vermutung eintragen, dann den Strom umpolen und den Magneten umdrehen und die Richtung der Auslenkung beobachten. Daraus den Merksatz ergänzen.</li>
+<li>Für die Vertiefung das Netzgerät auf 0 A stellen und einschalten. Die Schaukel hängt senkrecht.</li>
 <li>Stromstärke langsam erhöhen. Die Schaukel schwingt aus und kommt bei einem neuen Winkel zur Ruhe.</li>
 <li>Warten, bis sie ruht. Auslenkung <i>s</i> an der Skala ablesen und <b>Messwert übernehmen</b>.</li>
 <li>Messreihe für I = 1 … 6 A mit einem Magneten, dann mit zwei und drei Magneten.</li>
-<li>Polung umkehren und Magnet umdrehen: Wie ändert sich die Richtung der Auslenkung?</li>
 </ol>
 <div class="callout">Sicherheit: Bei hohen Strömen wird der dünne Draht warm. Strom nur für die Messung einschalten. Netzgerät mit Strombegrenzung verwenden.</div>
 <h3>Modus Induktion</h3>
 <p>Die Drahtenden führen nicht zum Netzgerät, sondern über einen µV-Verstärker (×10 000) zur Messwerterfassung. Ein Ultraschallsensor misst gleichzeitig die Geschwindigkeit des Stabs.</p>
 <ol>
-<li>Auslenkung wählen, <b>Auslenken und loslassen</b>. Die Aufnahme startet von selbst. U(t) beschreiben: Wann ist U null, wann am größten?</li>
+<li><b>Vorzeichen untersuchen:</b> Den Stab langsam nach rechts und links durch das Feld führen und das Vorzeichen der Spannung ablesen. Vermutung und Beobachtung im Tab „Beobachtung &amp; Auswertung“ eintragen.</li>
+<li>Zur Vertiefung die Schaukel schwingen lassen: Auslenkung wählen, <b>Auslenken und loslassen</b>. Die Aufnahme startet von selbst. U(t) beschreiben: Wann ist U null, wann am größten?</li>
 <li>Mit kleiner und großer Auslenkung wiederholen (langsame und schnelle Bewegung). Mit 1, 2 und 3 Magneten wiederholen.</li>
 <li>Nach etwa 20 Schwingungen <b>Aufnahme auswerten</b>: Die Software trägt U über v auf (Steigung l·B) und bestimmt die Abklingzeit.</li>
 <li>Die Drahtenden kurzschließen und die Abklingzeit vergleichen.</li>
@@ -217,13 +219,15 @@ export default {
     const segEd = segmented({ value: 'm', options: [{ value: 'm', label: 'Stab mitten im Feld' }, { value: 'e', label: 'Stab am Rand des Feldes' }], onChange: v => { S.edge = v === 'e'; S.ver++; } });
     const bRec = button('Aufnahme starten', () => { if (S.recOn) stopRec(); else startRec(); });
     const dUo = display('U am Verstärkerausgang');
-    gI.append(sP0, el('div', { class: 'bar' }, button('Auslenken und loslassen', () => release(), 'btn small primary'), button('Anhalten', () => { S.w = 0; S.phi = 0; })),
+    gI.append(sP0, el('div', { class: 'bar' }, button('Auslenken und loslassen', () => release(), 'btn small primary'), button('Anhalten', () => { S.w = 0; S.phi = 0; S.hand = null; })),
+      el('div', { class: 'bar' }, button('Langsam nach rechts führen', () => fuehre(1, S.nTop)), button('Langsam nach links führen', () => fuehre(-1, S.nTop))),
       el('div', { class: 'ctl' }, el('div', { style: 'grid-column:1/-1' }, segCl)), el('div', { class: 'ctl' }, el('div', { style: 'grid-column:1/-1' }, segEd)),
       el('div', { class: 'bar' }, bRec), dUo, el('div', { class: 'bar' }, button('Aufnahme auswerten', () => takeInd(), 'btn small primary')));
-    function setMode(v) { S.mode = v; gP.hidden = v !== 'kraft'; gMs.hidden = v !== 'kraft'; gI.hidden = v !== 'ind'; if (v === 'kraft') { S.edge = false; segEd.set('m'); stopRec(); } S.ver++; }
+    let bereit = false;
+    function setMode(v) { S.mode = v; S.hand = null; S.w = 0; if (bereit) { teilU.hidden = v !== 'ind'; teilK.hidden = v === 'ind'; } gP.hidden = v !== 'kraft'; gMs.hidden = v !== 'kraft'; gI.hidden = v !== 'ind'; if (v === 'kraft') { S.edge = false; segEd.set('m'); stopRec(); } S.ver++; }
     function startRec() { S.rec = []; S.recT = 0; S.recOn = true; bRec.textContent = 'Aufnahme stoppen'; gI.led(true); }
     function stopRec() { S.recOn = false; bRec.textContent = 'Aufnahme starten'; gI.led(false); drawRec(); }
-    function release() { S.phi = -S.phi0 * Math.PI / 180; S.w = 0; startRec(); }
+    function release() { S.hand = null; S.phi = -S.phi0 * Math.PI / 180; S.w = 0; startRec(); }
     controls.append(gV, gI, gP, gM, gMs);
 
     // ---- Messwerte ----
@@ -235,12 +239,24 @@ export default {
     const figI = el('div', { class: 'fig' }), figL = el('div', { class: 'fig' });
     const chI = new Chart(figI, { xlabel: 'I in A', ylabel: 'F in mN' }), chL = new Chart(figL, { xlabel: 'l in cm', ylabel: 'F/I in mN/A' });
     const resI = el('div', { class: 'result' }), resL = el('div', { class: 'result' });
-    messwerte.append(
+    const reiheK = beobachtungsreihe({
+      titel: 'Kraft auf den Stab', frage: 'Schaut von vorn auf den Magneten. In welche Richtung wird der Stab ausgelenkt?', knopf: 'Einstellen',
+      antworten: [{ value: 'l', label: 'nach links' }, { value: 'r', label: 'nach rechts' }, { value: '0', label: 'gar nicht' }],
+      faelle: [['pN', 'Strom normal, Nordpol oben', 1, true], ['mN', 'Strom umgepolt, Nordpol oben', -1, true], ['pS', 'Strom normal, Nordpol unten', 1, false], ['mS', 'Strom umgepolt, Nordpol unten', -1, false]].map(([id, text, pol, top]) => ({ id, text, tun: () => stelleKraft(pol, top) })),
+      regel: { text: ['Die Kraft wirkt ', { opt: ['senkrecht', 'parallel'], ok: 0 }, ' zum Strom und ', { opt: ['parallel', 'senkrecht'], ok: 1 }, ' zum Magnetfeld. Kehrt man nur den Strom oder nur das Magnetfeld um, ', { opt: ['bleibt die Kraftrichtung gleich', 'kehrt sich die Kraftrichtung um'], ok: 1 }, '. Kehrt man beides um, ', { opt: ['bleibt die Kraftrichtung gleich', 'kehrt sich die Kraftrichtung um'], ok: 0 }, '.'] }
+    });
+    const reiheU = beobachtungsreihe({
+      titel: 'Spannung am bewegten Stab', frage: 'Führt den Stab langsam durch das Feld und lest an der Anzeige das Vorzeichen der Spannung ab.', knopf: 'Stab führen',
+      antworten: [{ value: '+', label: 'positiv' }, { value: '-', label: 'negativ' }, { value: '0', label: 'null' }],
+      faelle: [['rN', 'Stab bewegt sich nach rechts, Nordpol oben', 1, true], ['lN', 'Stab bewegt sich nach links, Nordpol oben', -1, true], ['rS', 'Stab bewegt sich nach rechts, Nordpol unten', 1, false], ['lS', 'Stab bewegt sich nach links, Nordpol unten', -1, false], ['ruhe', 'Stab ruht im Magnetfeld', 0, true]].map(([id, text, dir, top]) => ({ id, text, tun: () => fuehre(dir, top, id) })),
+      regel: { text: ['Bewegt sich der Stab, wirkt auf seine Elektronen die ', { opt: ['Gewichtskraft', 'Lorentzkraft', 'Reibungskraft'], ok: 1 }, '. Sie verschiebt die Elektronen ', { opt: ['zu einem Ende des Stabs', 'gleichmäßig nach außen'], ok: 0 }, '. Zwischen den Enden entsteht eine Spannung, aber nur solange der Stab ', { opt: ['im Feld hängt', 'sich im Feld bewegt'], ok: 1 }, '. Kehrt man die Bewegung um, ', { opt: ['bleibt das Vorzeichen gleich', 'wechselt das Vorzeichen'], ok: 1 }, '.'] }
+    });
+    const teilK = el('div', {}, reiheK.el, vertiefung('Vertiefung: Kraft messen und B bestimmen', 'Messreihe mit F = I·l·B',
       el('div', { class: 'data' },
         el('div', { class: 'chartbox' }, el('h4', {}, 'F über I (je Leiterlänge)'), figI, resI,
           csvTools(() => ({ meta: ['Leiterschaukel', `m = ${MASS} kg, L = ${LW} m`], columns: [{ key: 'I', label: 'I in A' }, { key: 'l', label: 'l in m' }, { key: 's', label: 's in mm' }, { key: 'phi', label: 'phi in Grad' }, { key: 'F', label: 'F in N' }, { key: 'B', label: 'B in T' }], rows }), 'leiterschaukel_messreihe')),
         el('div', { class: 'chartbox' }, el('h4', {}, 'F/I über l: Steigung = B'), figL, resL)),
-      el('div', { style: 'height:14px' }), tbl);
+      el('div', { style: 'height:14px' }), tbl));
     // ---- Messwerte Induktion ----
     const rowsI = [];
     const tblI = dataTable([
@@ -250,13 +266,16 @@ export default {
     const figR = el('div', { class: 'fig' }), figUV = el('div', { class: 'fig' });
     const chR = new Chart(figR, { xlabel: 't in s', ylabel: 'U in V (nach Verstärker)' }), chUV = new Chart(figUV, { xlabel: 'v in m/s', ylabel: 'U in mV (am Stab)' });
     const resUV = el('div', { class: 'result' }), resR = el('div', { class: 'result' });
-    messwerte.prepend(
-      el('h3', { style: 'margin:0 0 10px' }, 'Modus Induktion'),
+    const teilU = el('div', {}, reiheU.el, vertiefung('Vertiefung: schwingende Schaukel aufzeichnen', 'U(t), Dämpfung und U = l·v·B',
       el('div', { class: 'data' },
-        el('div', { class: 'chartbox' }, el('h4', {}, 'Letzte Aufnahme U(t)'), figR, resR,
-          csvTools(() => ({ meta: ['Leiterschaukel Induktion', 'U nach Verstaerker x10000'], columns: [{ key: 't', label: 't in s' }, { key: 'u', label: 'U in V' }, { key: 'v', label: 'v in m/s' }], rows: S.rec.map(([t, u, v]) => ({ t, u, v })) }), 'leiterschaukel_induktion')),
-        el('div', { class: 'chartbox' }, el('h4', {}, 'U über v (aus der Aufnahme)'), figUV, resUV)),
-      el('div', { style: 'height:10px' }), tblI, el('h3', { style: 'margin:22px 0 10px' }, 'Modus Kraft'));
+        el('div', { class: 'chartbox' }, el('h4', {}, 'Letzte Aufnahme U(t)'), figR, resR),
+        el('div', { class: 'chartbox' }, el('h4', {}, 'U über v (aus der Aufnahme)'), figUV, resUV,
+          csvTools(() => ({ meta: ['Leiterschaukel Induktion', 'U nach Verstaerker x10000'], columns: [{ key: 't', label: 't in s' }, { key: 'u', label: 'U in V' }, { key: 'v', label: 'v in m/s' }], rows: S.rec.map(([t, u, v]) => ({ t, u, v })) }), 'leiterschaukel_induktion'))),
+      el('div', { style: 'height:10px' }), tblI));
+    messwerte.append(teilU, teilK);
+    // Stab von Hand führen: konstante Geschwindigkeit, damit das Vorzeichen in Ruhe abzulesen ist
+    function fuehre(dir, top, id) { if (S.mode !== 'ind') { segMode.set('ind'); setMode('ind'); } S.nTop = top; segO.set(top ? 'n' : 's'); S.edge = false; segEd.set('m'); S.ver++; if (S.recOn) stopRec(); S.w = 0; S.phi = -dir * 0.21; S.hand = { dir, t: 0, id }; }
+    function stelleKraft(pol, top) { if (S.mode !== 'kraft') { segMode.set('kraft'); setMode('kraft'); } S.pol = pol; segPol.set(pol); S.nTop = top; segO.set(top ? 'n' : 's'); S.I = 3; sI.set(3); S.ver++; }
     function analyse() {
       const r = S.rec; if (r.length < 200) return null;
       const xs = r.map(p => p[2]), ys = r.map(p => p[1] / GAIN * 1000), f = fit.propFit(xs, ys);
@@ -278,7 +297,7 @@ export default {
       rowsI.push({ l: len(), cl: S.closed, k: Math.abs(a.f.a), B: Math.abs(a.f.a) / 1000 / len(), tau: a.e ? a.e.tau : NaN }); redrawI();
       toast(`Ausgewertet: l·B = ${fmt(Math.abs(a.f.a), 3)} mV·s/m → B = ${fmt(Math.abs(a.f.a) / 1000 / len(), 3)} T${a.e ? `, τ = ${fmt(a.e.tau, 1)} s` : ''}`);
     }
-    drawRec(); redrawI(); setMode('ind');
+    bereit = true; drawRec(); redrawI(); setMode('ind');
     const cols = ['#86dcff', '#f2ac74', '#7fd6a0'];
     function redraw() {
       tbl.render(rows);
@@ -507,15 +526,18 @@ export default {
         let a;
         if (ind) { const lb = len() * B0 * fB(S.phi), Fb = S.closed ? -lb * lb * vx() / R_LOOP : 0; a = (Fb * Math.cos(S.phi) - MASS * G * Math.sin(S.phi)) / (MASS * LW) - GAMMA_AIR * S.w; }
         else a = (F * Math.cos(S.phi) - MASS * G * Math.sin(S.phi)) / (MASS * LW) - GAMMA * S.w;
-        S.w += a * h; S.phi += S.w * h;
+        if (S.hand) { const q = S.hand; q.t += h; S.w = q.dir * 0.14; S.phi = q.dir ? q.dir * (-0.21 + 0.14 * q.t) : 0; if (q.t > 3) { S.hand = null; S.w = 0; } } else { S.w += a * h; S.phi += S.w * h; }
         if (Math.abs(S.phi) > PHI_MAX) { S.phi = Math.sign(S.phi) * PHI_MAX; S.w = -0.3 * S.w; }
         S.U = Uind();
         if (S.recOn) { S.recT += h; recAcc += h; if (recAcc >= 0.01) { recAcc -= 0.01; S.rec.push([S.recT, S.U * GAIN + gauss(0.02), vx() + gauss(0.002)]); } if (S.recT > 40) stopRec(); }
       }
       if (!ind) S.phi += gauss(0.00002);
+      // Beobachtungen melden
+      if (!ind && S.on && S.I > 0.8 && Math.abs(S.w) < 0.05 && Math.abs(S.phi) > 0.01 && Math.sign(S.phi) === Math.sign(F)) reiheK.melde((S.pol > 0 ? 'p' : 'm') + (S.nTop ? 'N' : 'S'), S.phi > 0 ? 'r' : 'l');
+      if (S.hand && S.hand.t > 0.8) { const q = S.hand; if (q.dir) reiheU.melde((q.dir > 0 ? 'r' : 'l') + (S.nTop ? 'N' : 'S'), S.U > 0 ? '+' : '-'); else reiheU.melde('ruhe', '0'); }
       acc += dt;
       accR += dt; if (accR > 0.5 && S.recOn) { accR = 0; drawRec(); }
-      if (acc > 0.1) { acc = 0; dUo.set(`${fmt(S.U * GAIN, 2)} V`); const s = reading(), phi = Math.asin(Math.min(1, Math.abs(s) / 1000 / LW)); dS.set(`${fmt(s, 1)} mm`); dPhi.set(`${fmt(phi * 180 / Math.PI, 2)} °`); dF.set(`${fmt(MASS * G * Math.tan(phi) * 1000, 1)} mN`); }
+      if (acc > 0.1) { acc = 0; dUo.set(`${S.U * GAIN > 0.005 ? '+' : ''}${fmt(Math.abs(S.U * GAIN) < 0.005 ? 0 : S.U * GAIN, 2)} V`); const s = reading(), phi = Math.asin(Math.min(1, Math.abs(s) / 1000 / LW)); dS.set(`${fmt(s, 1)} mm`); dPhi.set(`${fmt(phi * 180 / Math.PI, 2)} °`); dF.set(`${fmt(MASS * G * Math.tan(phi) * 1000, 1)} mN`); }
     }
     raf = requestAnimationFrame(loop);
     return { destroy() { cancelAnimationFrame(raf); host.destroy(); chI.destroy(); chL.destroy(); chR.destroy(); chUV.destroy(); } };

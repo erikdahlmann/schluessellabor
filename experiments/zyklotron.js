@@ -6,6 +6,7 @@
 //  Endenergie am Rand: E = q²B²R²/(2m), unabhängig von U0.
 // ============================================================================
 import { viewHost } from '../js/lib/views.js';
+import { beobachtungsreihe, vertiefung } from '../js/lib/beobachten.js';
 
 const E0 = 1.602177e-19, U_AMU = 1.660539e-27, MEV = 1.602177e-13;
 const R = 0.30;                                   // Duantenradius in m
@@ -78,6 +79,7 @@ export default {
 <ol>
 <li>Proton und B = 1,00 T wählen. Ein Teilchen starten und beobachten, was am Spalt passiert.</li>
 <li>Die Frequenz des Generators so lange verändern, bis das Teilchen den Rand erreicht. Mit der Feinabstimmung die Frequenz suchen, bei der es die meisten Durchgänge mit voller Beschleunigung bekommt.</li>
+<li>In der Tabelle „Von Umlauf zu Umlauf“ Geschwindigkeit, Bahnradius und Umlaufdauer vergleichen.</li>
 <li>Endenergie ablesen und <b>Messwert übernehmen</b>.</li>
 <li>Für mindestens vier Werte von B wiederholen. Jedes Mal die Frequenz neu einstellen.</li>
 <li>Die Spannung U₀ verändern. Was ändert sich an der Endenergie, was an der Zahl der Umläufe?</li>
@@ -185,12 +187,28 @@ export default {
     const figF = el('div', { class: 'fig' }), figE = el('div', { class: 'fig' });
     const chF = new Chart(figF, { xlabel: 'B in T', ylabel: 'f in MHz' }), chE = new Chart(figE, { xlabel: 'B² in T²', ylabel: 'E in MeV' });
     const resF = el('div', { class: 'result' }), resE = el('div', { class: 'result' });
-    messwerte.append(
-      el('div', { class: 'data' },
+    // Umlauftabelle: Radius, Geschwindigkeit und Umlaufdauer während der Fahrt
+    const tblU = dataTable([{ key: 'n', label: 'Umlauf', digits: 0 }, { key: 'E', label: 'Energie in MeV', digits: 2 }, { key: 'v', label: 'v in 10⁶ m/s', digits: 2 }, { key: 'r', label: 'Bahnradius r in cm', digits: 2 }, { key: 'w', label: 'Weg 2πr in cm', digits: 1 }, { key: 'T', label: 'Umlaufdauer T in ns', digits: 1 }]);
+    let uVer = '';
+    function umlauf() {
+      const run = S.run, n = run ? Math.min(run.segs.length, Math.floor(S.p)) : 0, k = S.ver + '|' + Math.floor(n / 2); if (k === uVer) return; uVer = k;
+      const a = []; for (let i = 0; i + 1 < n; i += 2) { const s = run.segs[i], v = Math.sqrt(2 * s.E / run.m); a.push({ n: i / 2 + 1, E: s.E / MEV, v: v / 1e6, r: s.r * 100, w: 2 * Math.PI * s.r * 100, T: 2 * Math.PI * s.r / v * 1e9 }); }
+      const z = a.length <= 10 ? a : a.filter((_, i) => i < 3 || i === a.length - 1 || i % Math.ceil(a.length / 6) === 0); tblU.render(z);
+    }
+    const setzF = f => { const g = Math.floor(f / 0.05) * 0.05; sF.set(+g.toFixed(2), true); sDF.set(+(f - g).toFixed(3), true); };
+    const fall = (id, f) => () => { segP.set('p'); S.part = 'p'; sB.set(1, true); sU.set(50, true); sS.set(24, true); setzF(fRes() / 1e6); f?.(); simulate(); S.run.fall = id; };
+    const reihe = beobachtungsreihe({
+      titel: 'Kommt das Proton am Detektor an?', frage: 'Der Knopf stellt den Versuch ein und startet das Teilchen. Schaut auf die Bahn und darauf, wann es den Spalt durchquert.', knopf: 'Starten', antworten: [{ value: 'an', label: 'kommt an' }, { value: 'nein', label: 'kommt nicht an' }],
+      faelle: [{ id: 'r', text: 'Frequenz passt genau zur Umlauffrequenz', tun: fall('r'), warum: 'Das Feld im Spalt wechselt genau dann die Richtung, wenn das Teilchen wieder dort ist.' }, { id: 'f', text: 'Frequenz 5 % zu groß', tun: fall('f', () => setzF(fRes() / 1e6 * 1.05)), warum: 'Das Teilchen kommt immer später zum Spalt und wird schließlich gebremst.' },
+        { id: 'U', text: 'Halbe Spannung, Frequenz unverändert', tun: fall('U', () => sU.set(25, true)), warum: 'Es braucht doppelt so viele Umläufe, hat am Rand aber dieselbe Energie.' }, { id: 'B', text: 'Stärkeres Magnetfeld (1,6 T statt 1,0 T), Frequenz unverändert', tun: fall('B', () => sB.set(1.6, true)), warum: 'Im stärkeren Feld ist die Umlaufdauer kürzer. Die Frequenz muss mitsteigen.' }],
+      regel: { text: ['Von Umlauf zu Umlauf wird die Geschwindigkeit ', { opt: ['größer', 'kleiner'], ok: 0 }, ' und der Bahnradius ', { opt: ['größer', 'kleiner'], ok: 0 }, '. Der Weg wächst dabei genauso stark wie die Geschwindigkeit, deshalb ist die Umlaufdauer ', { opt: ['immer kürzer', 'immer gleich', 'immer länger'], ok: 1 }, '. Energie bekommt das Teilchen nur ', { opt: ['vom Magnetfeld', 'im Spalt vom elektrischen Feld'], ok: 1 }, '.'] }
+    });
+    messwerte.append(reihe.el, el('div', { class: 'chartbox' }, el('h4', {}, 'Von Umlauf zu Umlauf'), el('p', { class: 'klein' }, 'Die Tabelle füllt sich, während das Teilchen kreist. Welche Größe ändert sich nicht?'), tblU),
+      vertiefung('Messreihe: Ladung und Masse bestimmen', 'Resonanzfrequenz und Endenergie für mehrere B', el('div', { class: 'data' },
         el('div', { class: 'chartbox' }, el('h4', {}, 'Resonanzfrequenz über B'), figF, resF,
-          csvTools(() => ({ meta: ['Zyklotron', `R = ${R} m`], columns: [{ key: 'sym', label: 'Teilchen' }, { key: 'B', label: 'B in T' }, { key: 'f', label: 'f in MHz' }, { key: 'U', label: 'U0 in kV' }, { key: 'n', label: 'Umlaeufe' }, { key: 'E', label: 'E in MeV' }], rows }), 'zyklotron_messreihe')),
+          csvTools(() => ({ meta: ['Zyklotron', `R = ${R} m`], columns: [{ key: 'sym', label: 'Teilchen' }, { key: 'B', label: 'B in T' }, { key: 'f', label: 'f in MHz' }, { key: 'U', label: 'U0 in kV' }, { key: 'n', label: 'Umlaeufe' }, { key: 'E', label: 'E in MeV' }], rows }), 'zyklotron_messreihe', { datei: false })),
         el('div', { class: 'chartbox' }, el('h4', {}, 'Endenergie über B²'), figE, resE)),
-      el('div', { style: 'height:14px' }), tbl);
+      el('div', { style: 'height:14px' }), tbl));
     function redraw() {
       tbl.render(rows);
       const sf = [], ff = [], se = [], fe = []; let tf = '', te = '';
@@ -373,8 +391,8 @@ export default {
     function loop(now) {
       raf = requestAnimationFrame(loop);
       const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
-      if (S.run && S.play) { S.p = Math.min(S.run.pEnd, S.p + dt * S.speed * (S.p > S.run.segs.length - 1 && S.run.status === 'out' ? 0.5 : 1)); if (S.p >= S.run.pEnd) S.play = false; }
-      slow += dt; if (slow > 0.2) { slow = 0; dE.set(detText()); }
+      if (S.run && S.play) { S.p = Math.min(S.run.pEnd, S.p + dt * S.speed * (S.p > S.run.segs.length - 1 && S.run.status === 'out' ? 0.5 : 1)); if (S.p >= S.run.pEnd) { S.play = false; if (S.run.fall) reihe.melde(S.run.fall, S.run.status === 'out' ? 'an' : 'nein'); } }
+      slow += dt; if (slow > 0.2) { slow = 0; dE.set(detText()); umlauf(); }
     }
     raf = requestAnimationFrame(loop);
     return { destroy() { cancelAnimationFrame(raf); host.destroy(); chF.destroy(); chE.destroy(); } };

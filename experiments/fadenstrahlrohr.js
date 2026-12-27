@@ -7,6 +7,7 @@
 //  Bahn: numerische Integration der Lorentzkraft (inkl. Schraubenbahn bei Drehung).
 // ============================================================================
 import { viewHost } from '../js/lib/views.js';
+import { beobachtungsreihe } from '../js/lib/beobachten.js';
 
 const E = 1.602176634e-19, ME = 9.1093837e-31, MU0 = 4e-7 * Math.PI;
 const N_COIL = 124, R_COIL = 0.150;
@@ -69,6 +70,7 @@ export default {
 <li>Raum abdunkeln. Heizung (6,3 V) einschalten und ca. eine Minute warten, bis die Kathode glüht (hier verkürzt).</li>
 <li>Anodenspannung auf 200 … 300 V hochregeln. Wehneltspannung so einstellen, dass ein scharfer, schmaler Strahl entsteht.</li>
 <li>Spulenstrom langsam erhöhen: Der Strahl wird zur Kreisbahn gebogen. Bei falscher Polung wird er nach unten abgelenkt – dann umpolen.</li>
+<li>In der Tabelle zur Auswertung vermuten und prüfen, wie sich die Bahn mit Spannung, Spulenstrom, Polung und Drehung ändert.</li>
 <li>Spulenstrom so einstellen, dass der Strahl genau eine Messmarke trifft (ihr Ende leuchtet). <b>Messwert übernehmen</b>.</li>
 <li>Für mehrere Durchmesser und Anodenspannungen wiederholen (z. B. 5 Spannungen × 3 Durchmesser).</li>
 <li>Zusatz: Röhre um die senkrechte Achse drehen – es entsteht eine Schraubenbahn.</li>
@@ -194,11 +196,21 @@ export default {
     let view = 'lin';
     const ch = new Chart(fig, { xlabel: '(B·r)² in 10⁻⁹ T²m²', ylabel: '2·U_A in V' });
     const segV = segmented({ value: 'lin', options: [{ value: 'lin', label: '2U über (Br)²' }, { value: 'rI', label: 'r über 1/I' }], onChange: v => { view = v; redraw(); } });
-    messwerte.append(el('div', { class: 'data' },
+    // Ausgangslage: Kreisbahn. Kurz danach ändert sich nur eine Größe.
+    let warte = 0;
+    const dann = (id, f, antwort) => () => { clearTimeout(warte); cHeat.set(true); S.heat = true; gT.led(true); S.pol = 1; sRot.set(0, true); sUA.set(200, true); sUW.set(-10, true); sIS.set(1.5, true); sRoom.set(10, true); S.dirty = true; warte = setTimeout(() => { f(); S.dirty = true; reihe.melde(id, antwort); }, 2600); };
+    const reihe = beobachtungsreihe({
+      titel: 'Was macht die Bahn?', frage: 'Der Knopf stellt zuerst eine Kreisbahn ein (200 V, 1,5 A). Nach gut zwei Sekunden ändert sich genau eine Größe.', knopf: 'Zeigen', antworten: [{ value: 'g', label: 'Kreis wird größer' }, { value: 'k', label: 'Kreis wird kleiner' }, { value: 'u', label: 'Ablenkung zur anderen Seite' }, { value: 's', label: 'Schraubenbahn' }],
+      faelle: [{ id: 'U', text: 'Die Anodenspannung steigt auf 280 V', tun: dann('U', () => sUA.set(280, true), 'g'), warum: 'Schnellere Elektronen werden weniger stark gekrümmt.' }, { id: 'I', text: 'Der Spulenstrom steigt auf 2,2 A', tun: dann('I', () => sIS.set(2.2, true), 'k'), warum: 'Das stärkere Magnetfeld lenkt stärker ab.' },
+        { id: 'p', text: 'Der Spulenstrom wird umgepolt', tun: dann('p', () => { S.pol = -1; }, 'u'), warum: 'Mit dem Feld kehrt sich die Lorentzkraft um.' }, { id: 'd', text: 'Die Röhre wird um 12° gedreht (am besten in 3D ansehen)', tun: dann('d', () => sRot.set(12, true), 's'), warum: 'Der Teil der Geschwindigkeit längs des Feldes bleibt unverändert.' }],
+      regel: { text: ['Die Lorentzkraft steht immer senkrecht zur ', { opt: ['Geschwindigkeit', 'Schwerkraft'], ok: 0 }, ' und zum Magnetfeld. Sie ändert die ', { opt: ['Richtung', 'Größe'], ok: 0 }, ' der Geschwindigkeit, nicht die ', { opt: ['Richtung', 'Größe'], ok: 1 }, '. Deshalb bewegen sich die Elektronen auf einem Kreis.'] }
+    });
+    const formelB = el('p', { class: 'muted', style: 'font-size:14px;margin-top:12px' }, 'B wird aus dem Spulenstrom berechnet: ', el('span', { class: 'tex' }, String.raw`B=\left(\frac{4}{5}\right)^{\frac{3}{2}}\cdot\frac{\mu_0\cdot N\cdot I}{R}`), `. Hier sind das ${fmt(K_HH * 1e3, 4)} mT je Ampere. Literaturwert: `, el('span', { class: 'tex' }, String.raw`\frac{e}{m}=1{,}759\cdot10^{11}\,\frac{\mathrm C}{\mathrm{kg}}`), '.');
+    messwerte.append(reihe.el, el('div', { class: 'data' },
       el('div', { class: 'chartbox' }, el('h4', {}, el('span', {}, 'Auswertung'), segV), fig, res,
-        csvTools(() => ({ meta: ['Fadenstrahlrohr – Bestimmung von e/m', `Helmholtz-Spulen: N = ${N_COIL}, R = ${R_COIL} m, B = ${(K_HH * 1e3).toFixed(4)} mT/A * I`], columns: [{ key: 'UA', label: 'U_A in V' }, { key: 'I', label: 'I in A' }, { key: 'd', label: 'd in m' }, { key: 'r', label: 'r in m' }, { key: 'B', label: 'B in T' }, { key: 'em', label: 'e/m in C/kg' }], rows }), 'fadenstrahlrohr_messreihe')),
+        csvTools(() => ({ meta: ['Fadenstrahlrohr – Bestimmung von e/m', `Helmholtz-Spulen: N = ${N_COIL}, R = ${R_COIL} m, B = ${(K_HH * 1e3).toFixed(4)} mT/A * I`], columns: [{ key: 'UA', label: 'U_A in V' }, { key: 'I', label: 'I in A' }, { key: 'd', label: 'd in m' }, { key: 'r', label: 'r in m' }, { key: 'B', label: 'B in T' }, { key: 'em', label: 'e/m in C/kg' }], rows }), 'fadenstrahlrohr_messreihe', { datei: false })),
       el('div', {}, el('h3', { style: 'margin-bottom:10px' }, 'Messtabelle'), tbl,
-        el('p', { class: 'muted', style: 'font-size:14px;margin-top:12px' }, `B wird aus dem Spulenstrom berechnet: B = (4/5)^{3/2}·μ₀·N·I/R = ${fmt(K_HH * 1e3, 4)} mT/A · I. Literaturwert e/m = 1,759·10¹¹ C/kg.`))));
+formelB)));
     function redraw() {
       tbl.render(rows);
       if (view === 'lin') {
