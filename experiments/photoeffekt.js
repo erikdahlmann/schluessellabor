@@ -4,6 +4,7 @@
 //  Gegenspannungsquelle und Messverstärker (nA) bzw. Elektrometer (Kondensatormethode).
 //  Modell: I(U) = I_ph·(1 − U/U₀)² für U < U₀, dazu ein kleiner Gegenstrom aus der Anode.
 // ============================================================================
+import { pult, vorrat, taster, seite, dia } from '../js/lib/griffe.js';
 import { viewHost } from '../js/lib/views.js';
 import { beobachtungsreihe } from '../js/lib/beobachten.js';
 const E = 1.602176634e-19, H = 6.62607015e-34, C0 = 299792458;
@@ -393,6 +394,12 @@ export default {
       const lPh = label(THREE, 'Photon: E = h·f', { color: '#d8ffd0', size: 0.012 }); lPh.position.set(-0.1, YB + 0.045, 0); modelG.add(lPh);
       const lE = label(THREE, 'Elektronen', { color: '#9fe6ff', size: 0.012 }); lE.position.set(0.06, YB + 0.07, 0); modelG.add(lE);
       const anodeW = new THREE.Vector3(0.054, YB, 0);
+      // VR: Filter einstecken, Gegenspannung drehen, Lampe und Blende
+      const FARBE = { gelb: 0xf2c21a, gruen: 0x3fae4a, blau: 0x2f5fe0, violett: 0x7a35d0, uv: 0x3a2a55 };
+      vorrat(lab, { x: -0.43, z: 0.2, text: 'Interferenzfilter', an: sF, je: 5, raster: 0.052, teile: LINES.map(l => ({ v: l.id, name: `Filter ${l.name}, ${fmt(l.nm, 0)} nm`, bau: T => { const g = dia(T, l.name, { w: 0.046, h: 0.05 }), k = new T.Mesh(new T.CylinderGeometry(0.012, 0.012, 0.0045, 32), new T.MeshStandardMaterial({ color: FARBE[l.id], roughness: 0.2, metalness: 0.4 })); k.rotation.x = Math.PI / 2; k.position.y = 0.018; g.add(k); g.rotation.x = -0.25; return g; } })), ziel: () => new THREE.Vector3(-0.27, YB, 0), zielname: 'In den Halter stecken' });
+      lab.griff({ art: 'dreh', obj: src.knobs[0], name: 'Gegenspannung U', an: sU });
+      taster(lab, amp, { p: [0.05, 0.12, 0.04], dreh: [-Math.PI / 2, 0, 0], name: 'U₀ übernehmen', text: 'U₀', farbe: 0x2f7d46, an: bTake });
+      pult(lab, { x: 0.2, z: 0.29, titel: 'Lampe und Messung', teile: [{ art: 'taste', name: 'Hg-Lampe', text: 'Lampe', an: cOn }, { art: 'dreh', name: 'Irisblende', text: 'Blende', an: sAp }, { art: 'wahl', name: 'Messverfahren', text: 'Verfahren', an: segM }, { art: 'taste', name: 'Kennlinie aufnehmen', text: 'Kennlinie', an: bSweep }] });
       const off = lab.onFrame(() => {
         const col = new THREE.Color(lineColor(S.line.id)), w = S.warm, model = MM.model;
         glassF.material.color.copy(col); glassF.material.emissive.copy(col);

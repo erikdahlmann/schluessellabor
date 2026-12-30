@@ -1,3 +1,4 @@
+import { VR } from './brille.js';
 // Kleine UI-Bausteine für Bedienfelder (Netzgerät-Look). Keine Abhängigkeiten.
 export const $ = (s, r = document) => r.querySelector(s);
 export const fmt = (v, d = 2) => Number.isFinite(v) ? (Math.abs(v) < 0.5 * 10 ** -d ? 0 : v).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }) : '–';
@@ -82,6 +83,7 @@ export function display(label, { red = false } = {}) {
 }
 
 export function toast(msg, ms = 2600) {
+  VR.modul?.meldung(msg, ms);
   const t = el('div', { class: 'toast', role: 'status' }, msg);
   document.body.append(t);
   setTimeout(() => t.remove(), ms);

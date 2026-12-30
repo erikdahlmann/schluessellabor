@@ -6,6 +6,7 @@
 //  Ideal: U2/U1 = N2/N1, I1/I2 = N2/N1. Hochstromspule: Nagel glüht und schmilzt.
 //  Modell: magnetischer Fluss im Kern, Streufluss ohne Joch, Zeitverläufe.
 // ============================================================================
+import { pult, vorrat, taster, seite } from '../js/lib/griffe.js';
 import { viewHost } from '../js/lib/views.js';
 import { zuordnung } from '../js/lib/beobachten.js';
 
@@ -279,10 +280,16 @@ export default {
       const fPool = glowPool(THREE, scene, 40, 0x86dcff, 0.012); let fPhase = 0;
       const loopPt = u => { const x0 = -0.08, x1 = 0.08, y0 = CW / 2, y1 = CW + legH + CW / 2, per = 2 * (x1 - x0) + 2 * (y1 - y0); let s = u * per; if (s < y1 - y0) return [x1, y0 + s]; s -= y1 - y0; if (s < x1 - x0) return [x1 - s, y1]; s -= x1 - x0; if (s < y1 - y0) return [x0, y1 - s]; s -= y1 - y0; return [x0 + s, y0]; };
       let ver = -1, yokeY = yoke.position.y;
+      // VR: Joch abheben und auflegen, Verbraucher anschließen, Spannung drehen
+      const jochHoehe = CW + legH + CW / 2; let jh = null, jh0 = 0;
+      lab.griff({ art: 'frei', obj: yoke, punkt: [0.085, 0.012, 0.012], r: 0.024, name: 'Joch', text: () => S.yoke ? 'aufgelegt' : 'abgehoben', probe: [[0, 0.06, 0]], start() { jh0 = yoke.position.y - jochHoehe; jh = jh0; }, zug(e) { jh = Math.max(0, Math.min(0.3, jh0 + e.d.y)); const auf = jh < 0.012; if (auf !== S.yoke) cY.querySelector('input').click(); }, los() { jh = null; } },
+        { art: 'dreh', obj: psu.knobs[0], name: 'Spannung U₁', an: sU }, { art: 'taste', obj: psu.knobs[1], punkt: [0, 0, 0.012], name: 'Netzgerät', an: cOn });
+      vorrat(lab, { x: -0.04, z: 0.31, text: 'Verbraucher', an: sL, je: 6, raster: 0.052, teile: LOADS.map(l => ({ v: l.id, name: l.name, text: { open: 'offen', lamp: 'Lampe', r100: '100 Ω', r10: '10 Ω', r1: '1 Ω', nail: 'Nagel' }[l.id] })), ziel: () => new THREE.Vector3(0.11, 0.04, 0.2), zielname: 'Anschließen' });
+      pult(lab, { x: 0.29, z: 0.31, titel: 'Spulen', teile: [{ art: 'wahl', name: 'Primärspule N₁', text: 'N₁', an: segN1 }, { art: 'wahl', name: 'Sekundärspule N₂', text: 'N₂', an: segN2 }, { art: 'taste', name: 'Neuen Nagel einlegen', text: 'Nagel', tu: seite('Neuen Nagel'), pruef: () => performance.now() }, { art: 'taste', name: 'Messwerte übernehmen', text: 'Messwert', farbe: 0x2f7d46, tu: seite('Messwerte übernehmen') }] });
       const off = lab.onFrame((dt) => {
         const model = MM.model, r = res(), m = meas();
         if (ver !== S.ver) { ver = S.ver; buildLoad(); }
-        const target = S.yoke ? CW + legH + CW / 2 : CW + legH + CW / 2 + 0.07; yokeY += (target - yokeY) * Math.min(1, dt * 6); yoke.position.y = yokeY; yoke.position.z = S.yoke ? 0 : Math.min(0.08, (yokeY - (CW + legH + CW / 2)) * 1.2);
+        const target = S.yoke ? CW + legH + CW / 2 : CW + legH + CW / 2 + 0.07; yokeY = jh != null ? jochHoehe + jh : yokeY + (target - yokeY) * Math.min(1, dt * 6); yoke.position.y = yokeY; yoke.position.z = S.yoke ? 0 : Math.min(0.08, (yokeY - (CW + legH + CW / 2)) * 1.2);
         psu.displays[0].draw(m.U1.toFixed(m.U1 >= 100 ? 0 : 1), 'V~'); psu.setKnob(0, S.U / 24);
         dU1.draw(m.U1 >= 100 ? m.U1.toFixed(0) : m.U1.toFixed(2), 'V'); dI1.draw(m.I1 >= 10 ? m.I1.toFixed(1) : m.I1.toFixed(3), 'A'); dU2.draw(m.U2 >= 100 ? m.U2.toFixed(0) : m.U2.toFixed(2), 'V'); dI2.draw(m.I2 >= 10 ? m.I2.toFixed(0) : m.I2.toFixed(3), 'A');
         const P = m.I2 * m.I2 * 12;

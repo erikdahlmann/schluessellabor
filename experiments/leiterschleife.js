@@ -5,6 +5,7 @@
 //  Φ = B·l·x_in,  U = N·dΦ/dt = N·B·l·v·w  (w = +1 Eintritt, 0 ganz drin, −1 Austritt)
 //  Geschlossene Schleife: I = U/R, Bremskraft F = N·B·l·I·w (Lenz).
 // ============================================================================
+import { pult, seite, waehle } from '../js/lib/griffe.js';
 import { viewHost } from '../js/lib/views.js';
 import { beobachtungsreihe, vertiefung } from '../js/lib/beobachten.js';
 
@@ -335,6 +336,10 @@ export default {
       const aV = arrow(THREE, 0xf2ac74, { radius: 0.0016, head: 0.01 }), aF1 = arrow(THREE, 0xff7a8a, { radius: 0.0012, head: 0.008 }), aF2 = arrow(THREE, 0xff7a8a, { radius: 0.0012, head: 0.008 }), aB = arrow(THREE, 0xffd27a, { radius: 0.002, head: 0.012 });
       modelG.add(aV, aF1, aF2, aB);
       let acc = 0;
+      // VR: Wagen von Hand schieben, Motor und Feld am Pult
+      lab.griff({ art: 'schieb', obj: cart, punkt: [0, YR + 0.028, 0.02], r: 0.022, name: 'Wagen schieben', an: sX, auch: true, achse: [1, 0, 0], jeM: 100, start() { if (S.mode !== 'hand') waehle(segM, 1); } });
+      pult(lab, { x: -0.2, z: 0.18, titel: 'Motor und Aufnahme', teile: [{ art: 'taste', name: 'Zurück', text: '◀', tu() { if (S.mode !== 'motor') waehle(segM, 0); seite('◀ Zurück')(); } }, { art: 'taste', name: 'Durch das Feld', text: '▶', pruef: () => S.dir + '' + S.x, tu() { if (S.mode !== 'motor') waehle(segM, 0); seite('Durch das Feld')(); } }, { art: 'dreh', name: 'Geschwindigkeit v', text: 'v', an: sV }, { art: 'taste', name: 'Aufnahme', an: bRec }, { art: 'taste', name: 'Messwert übernehmen', text: 'Messwert', farbe: 0x2f7d46, tu: seite('Messwert übernehmen') }] });
+      pult(lab, { x: 0.2, z: 0.18, titel: 'Schleife und Feld', teile: [{ art: 'dreh', name: 'Magnetfeld B', text: 'Feld B', an: sB }, { art: 'wahl', name: 'Windungen', an: segN }, { art: 'wahl', name: 'Leiterlänge l', text: 'Höhe l', an: segL }, { art: 'wahl', name: 'Breite a', an: segA }, { art: 'taste', name: 'Strommesser anschließen', text: 'Strom', an: cC }] });
       const off = lab.onFrame(dt => {
         const key = `${S.N}|${S.a}|${S.l}`; if (key !== cfg) { cfg = key; buildLoop(); }
         const xc = S.x - S.a / 2; cart.position.x = xc; loopG.position.set(0, YC, 0);

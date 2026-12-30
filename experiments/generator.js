@@ -5,6 +5,7 @@
 //  Mit Lampe fließt Strom; die Spule wird gebremst (Lenz), der Antrieb braucht mehr Leistung.
 //  Modell: Feldlinien, Flächennormale, Fluss, Geschwindigkeit der Leiterseiten, Elektronen.
 // ============================================================================
+import { pult, seite, nurInVR } from '../js/lib/griffe.js';
 import { viewHost } from '../js/lib/views.js';
 import { beobachtungsreihe, vertiefung } from '../js/lib/beobachten.js';
 import { bildsammlung, schirm } from '../js/lib/foto.js';
@@ -350,6 +351,10 @@ export default {
         return new THREE.Vector3(-ly * Math.sin(phi), Y + ly * Math.cos(phi), lz);
       };
       let acc = 0;
+      // VR: Kurbel an der Achse, mit der man die Spule selbst dreht
+      const kurbel = new THREE.Group(); kurbel.position.z = 0.152; rot.add(kurbel); nurInVR(lab, kurbel); { const a = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.009, 0.005), M.steel), k = new THREE.Mesh(new THREE.CapsuleGeometry(0.0065, 0.022, 6, 16), M.red); a.position.set(0.019, 0, 0); k.rotation.x = Math.PI / 2; k.position.set(0.038, 0, 0.02); a.castShadow = k.castShadow = true; kurbel.add(a, k); }
+      let wA = 0; const wk = p => Math.atan2(p.y - Y, p.x); lab.griff({ art: 'frei', obj: kurbel, punkt: [0.038, 0, 0.022], get r() { return S.run ? 0.08 : 0.014; }, hand: 'zwick', name: 'Kurbel', text: () => S.kurbel ? `f = ${fmt(Math.abs(S.kurbel) / 6.2832, 1)} Hz` : '', pruef: () => Math.round(S.phi * 10), probe: [[0.02, 0.05, 0], [-0.03, 0.05, 0], [0, -0.05, 0]], start(e) { if (S.run) cRun.querySelector('input').click(); wA = wk(e.p); S.kurbel = 0; }, zug(e) { let d = wk(e.p) - wA; d = Math.atan2(Math.sin(d), Math.cos(d)); wA += d; S.phi += d; S.kurbel += (d / Math.max(0.004, e.dt) - S.kurbel) * 0.25; }, los() { S.kurbel = null; } });
+      pult(lab, { x: 0, z: 0.25, titel: 'Generator', teile: [{ art: 'taste', name: 'Motor', an: cRun }, { art: 'dreh', name: 'Drehfrequenz f', text: 'f', an: sF }, { art: 'wahl', name: 'Magnetfeld', text: 'Feld', an: segF }, { art: 'wahl', name: 'Windungen', an: segN }, { art: 'wahl', name: 'Abgriff', an: segC }, { art: 'taste', name: 'Lampe anschließen', text: 'Lampe', an: cL }, { art: 'taste', name: 'Schirmbild aufnehmen', text: 'Bild', farbe: 0x2f7d46, tu: seite('Schirmbild aufnehmen') }] });
       const off = lab.onFrame((dt, t) => {
         const model = MM.model, phi = S.phi;
         for (const m of mags) m.visible = S.field === 'mag'; for (const r of hh) r.visible = S.field === 'hh'; lN.visible = lS.visible = S.field === 'mag';
@@ -384,7 +389,7 @@ export default {
       raf = requestAnimationFrame(loop);
       const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
       const n = 6;
-      if (!S.pause) for (let i = 0; i < n; i++) { if (S.run) S.phi += omega() * dt / n; S.t += dt / n; S.buf.push([S.t, S.run ? Uof(S.phi) : 0, S.phi]); }
+      if (!S.pause) for (let i = 0; i < n; i++) { if (S.run) S.phi += omega() * dt / n; S.t += dt / n; S.buf.push([S.t, S.run ? Uof(S.phi) : S.kurbel ? Uof(S.phi) * S.kurbel / omega() : 0, S.phi]); }
       while (S.buf.length && S.t - S.buf[0][0] > 2.2) S.buf.shift();
       slow += dt; if (slow > 0.2) { slow = 0; dMom.set(`${fmt(S.run ? Uof(S.phi) / S.gain : 0, Uhat() / S.gain < 0.1 ? 4 : 2)} V`); dU.set(`${fmt(cursorDU(), 2)} V`); dT.set(`${fmt(cursorDT() * 1000, 0)} ms`); }
     }

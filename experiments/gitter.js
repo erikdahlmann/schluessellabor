@@ -4,6 +4,7 @@
 //  Maxima: g·sin α_k = k·λ, Lage x_k = a·tan α_k (große Winkel, keine Kleinwinkelnäherung)
 //  Modell: Wellenfeld hinter N Spalten und Zeigerkette aus N Zeigern.
 // ============================================================================
+import { pult, vorrat, seite } from '../js/lib/griffe.js';
 import { viewHost } from '../js/lib/views.js';
 import { bildsammlung, leinwand, lineal } from '../js/lib/foto.js';
 import { vertiefung, zuordnung } from '../js/lib/beobachten.js';
@@ -330,7 +331,7 @@ export default {
     async function view3d(box, MM) {
       const { createLab, mats, label } = await import('../js/lib/lab3d.js');
       const G3 = await import('../js/lib/geraete.js');
-      const lab = await createLab(box, { cam: [-0.45, 0.62, 0.95], target: [0.42, 0.1, 0.02], table: [2.9, 2.1], mitte: [0.5, 0], bloom: [0.9, 0.45, 0.8], room: 0.22, minDist: 0.2, maxDist: 4, fov: 40 });
+      const lab = await createLab(box, { vr: { x: 0.05, vorn: 0.32 }, cam: [-0.45, 0.62, 0.95], target: [0.42, 0.1, 0.02], table: [2.9, 2.1], mitte: [0.5, 0], bloom: [0.9, 0.45, 0.8], room: 0.22, minDist: 0.2, maxDist: 4, fov: 40 });
       const { THREE, scene } = lab; const M = mats(THREE);
       box.insertAdjacentHTML('beforeend', '<div class="hint">Drehen: ziehen · Zoom: Mausrad · Gemessen wird im 2D-Aufbau</div>');
       const YB = 0.16, XG = 0.0, SW = 2.0;
@@ -377,6 +378,10 @@ export default {
       const wave = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), waveMat); wave.rotation.x = -Math.PI / 2; wave.position.set(XG + 0.25 - 0.0, YB - 0.03, 0); scene.add(wave);
       const lW = label(THREE, 'Modell: Wellen hinter N Spalten (λ stark vergrößert)', { color: '#c7b6ff', size: 0.024 }); lW.position.set(0.2, YB + 0.07, -0.22); scene.add(lW);
       let ver = -1, nLast = -1;
+      // VR: Gitter stecken, Schirm schieben, Lichtquelle schalten und wechseln
+      vorrat(lab, { x: XG + 0.02, z: 0.2, text: 'Gitter', an: sG, teile: GRATINGS.map(n => ({ v: n, text: `${n}/mm`, name: `Gitter mit ${n} Linien je mm` })), ziel: () => new THREE.Vector3(XG, YB, 0), zielname: 'In den Halter stecken' });
+      pult(lab, { x: -0.25, z: 0.19, titel: 'Lichtquelle', teile: [{ art: 'taste', name: 'Lichtquelle', text: 'Ein / Aus', an: cOn }, { art: 'wahl', name: 'Lichtquelle wechseln', text: 'Farbe', an: sSrc }, { art: 'taste', name: 'Schirmbild aufnehmen', text: 'Bild', farbe: 0x2f7d46, tu: seite('Schirmbild aufnehmen') }] });
+      lab.griff({ art: 'schieb', obj: screen, punkt: [0, 0.1, 0.12], r: 0.03, name: 'Schirm schieben', an: sA, achse: [1, 0, 0], jeM: 1 });
       const off = lab.onFrame((dt, t) => {
         const model = MM.model, isW = white(), nm = isW ? 560 : S.src.nm, [r, g, b] = isW ? [255, 244, 225] : lamRGB(nm);
         const col = new THREE.Color(r / 255, g / 255, b / 255), XSc = XG + S.a;

@@ -6,6 +6,7 @@
 //   Helmholtz-Spulenpaar R = 150 mm, N = 124, Röhren- und Spulennetzgerät.
 //  Bahn: numerische Integration der Lorentzkraft (inkl. Schraubenbahn bei Drehung).
 // ============================================================================
+import { taster, seite } from '../js/lib/griffe.js';
 import { viewHost } from '../js/lib/views.js';
 import { beobachtungsreihe } from '../js/lib/beobachten.js';
 
@@ -360,6 +361,11 @@ formelB)));
       });
 
       let ver = -1, room = -1, eT = 0;
+      // VR: Drehknöpfe der Netzgeräte, Heizung, Polung und Drehen der Röhre von Hand
+      lab.griff({ art: 'dreh', obj: psT.knobs[0], name: 'Anodenspannung U_A', an: sUA }, { art: 'dreh', obj: psT.knobs[1], name: 'Wehneltspannung U_W', an: sUW, sinn: -1 }, { art: 'taste', obj: psT.knobs[2], punkt: [0, 0, 0.012], name: 'Heizung', an: cHeat }, { art: 'dreh', obj: psC.knobs[1], name: 'Spulenstrom I', an: sIS },
+        { art: 'dreh', obj: tube, achse: [0, 1, 0], punkt: [0, 0.07, 0], r: 0.03, name: 'Röhre drehen', an: sRot, umfang: Math.PI / 3, kraft: 1.4, sinn: -1 });
+      taster(lab, psC, { p: [0.05, 0.14, 0.06], dreh: [-Math.PI / 2, 0, 0], name: 'Spulenstrom umpolen', text: 'Umpolen', tu: seite('Umpolen') });
+      taster(lab, psT, { p: [0.09, 0.16, 0.06], dreh: [-Math.PI / 2, 0, 0], name: 'Messwert übernehmen', text: 'Messwert', farbe: 0x2f7d46, an: bTake });
       const off = lab.onFrame(dt => {
         if (room !== S.room) { room = S.room; lab.setRoom(room); glassM.uniforms.room.value = room; }
         tube.rotation.y = S.rot * Math.PI / 180;

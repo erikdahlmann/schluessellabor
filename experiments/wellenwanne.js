@@ -9,6 +9,7 @@
 //  Messung je Versuch: λ (immer), Gangunterschied, Beugungswinkel,
 //  Reflexions- und Brechungswinkel.
 // ============================================================================
+import { pult, seite } from '../js/lib/griffe.js';
 import { viewHost } from '../js/lib/views.js';
 import { bildsammlung, leinwand, lineal } from '../js/lib/foto.js';
 import { vertiefung, zuordnung } from '../js/lib/beobachten.js';
@@ -430,6 +431,9 @@ export default {
         if (geo.bound) { const { nx, ny } = geo.bound; const m = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.004, 0.6), new THREE.MeshPhysicalMaterial({ color: 0xd8f0ff, transparent: true, opacity: 0.35 })); m.position.set(nx * 0.2, YT - 0.004, -ny * 0.2); m.rotation.y = Math.atan2(ny, nx); objG.add(m); }
       }
       let ver = -1, wasModel = null;
+      // VR: zwei Steuerpulte vor der Wanne; gezeigt werden nur die Regler, die im gewählten Versuch etwas bewirken
+      pult(lab, { x: -0.2, z: 0.31, titel: 'Erreger', platz: 5, teile: [{ art: 'wahl', name: 'Versuch', an: sMode }, { art: 'dreh', name: 'Frequenz f', an: sF }, { art: 'dreh', name: 'Anzahl N', an: sN }, { art: 'dreh', name: 'Abstand d', an: sD }, { art: 'dreh', name: 'Phase Δφ', an: sPh }, { art: 'dreh', name: 'Breite b', an: sB }, { art: 'dreh', name: 'Abstand g', an: sG }, { art: 'dreh', name: 'Breite jeder Öffnung', text: 'Öffnung', an: sW }, { art: 'dreh', name: 'Einfallswinkel α', text: 'Winkel α', an: sA }] });
+      pult(lab, { x: 0.18, z: 0.31, titel: 'Wanne', teile: [{ art: 'wahl', name: 'Wassertiefe', text: 'Tiefe', an: segH }, { art: 'wahl', name: 'Stroboskop', an: segS }, { art: 'taste', name: 'Wellenbild aufnehmen', text: 'Bild', tu: seite('Wellenbild aufnehmen') }] });
       const off = lab.onFrame(() => {
         const model = MM.model;
         if (ver !== S.ver) { ver = S.ver; ensure(); buildObj(); }

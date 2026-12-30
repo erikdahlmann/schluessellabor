@@ -5,6 +5,7 @@
 //   I_L = k·U0 / ( k²(R_i + 2R_w) + R_L + 2R_w·k² + k²·R_Lampe )
 //  Lampe: Glühfaden, R = R_n·(U/U_n)^0,45 (kalt kleiner). Eisenverluste je Trafo 0,25 W.
 // ============================================================================
+import { pult, taster, seite } from '../js/lib/griffe.js';
 import { viewHost } from '../js/lib/views.js';
 import { beobachtungsreihe, vertiefung } from '../js/lib/beobachten.js';
 
@@ -339,6 +340,10 @@ export default {
       const tIn = tag('', '#ffd27a'), tLoss = tag('', '#ff9a7a'), tOut = tag('', '#ffd27a');
       tIn.m.position.set(-0.5, 0.24, 0); tLoss.m.position.set(0.05, 0.22, 0); tOut.m.position.set(0.52, 0.2, 0);
       let k0 = null, t = 0;
+      // VR: Netzgerät von Hand, Transformatoren und Leitung am Pult
+      lab.griff({ art: 'dreh', obj: ps.knobs[0], name: 'Wechselspannung U₀', an: sU }); lab.onFrame(() => ps.setKnob(0, (S.U0 - 1) / 11));
+      taster(lab, ps, { p: [0.05, 0.13, 0.05], dreh: [-Math.PI / 2, 0, 0], name: 'Netzgerät ein und aus', text: 'Ein / Aus', art: 'wahl', an: segOn });
+      pult(lab, { x: 0.05, z: 0.4, titel: 'Fernleitung', teile: [{ art: 'wahl', name: 'Transformatoren', text: 'Trafos', an: segK }, { art: 'dreh', name: 'Leitungswiderstand R_L', text: 'R Leitung', an: sR }, { art: 'taste', name: 'Neue Lampe einsetzen', text: 'Lampe neu', tu: seite('Neue Lampe'), pruef: () => performance.now() }, { art: 'taste', name: 'Messwerte übernehmen', text: 'Messwert', farbe: 0x2f7d46, tu: seite('Messwerte übernehmen') }] });
       const off = lab.onFrame(dt => {
         t += dt; if (k0 !== S.k) { k0 = S.k; wiring(); }
         const r = S.r, m = meas(), p = powers(m), k = S.k;

@@ -5,6 +5,7 @@
 //  Am Spalt: ΔE = ±q·U0·cos(2π f t). Resonanz bei f = q·B/(2π m).
 //  Endenergie am Rand: E = q²B²R²/(2m), unabhängig von U0.
 // ============================================================================
+import { pult, seite } from '../js/lib/griffe.js';
 import { viewHost } from '../js/lib/views.js';
 import { beobachtungsreihe, vertiefung } from '../js/lib/beobachten.js';
 
@@ -364,6 +365,9 @@ export default {
       const lB = label(THREE, 'B', { color: '#86dcff', size: 0.025 }); lB.position.set(0.22, YD + 0.06, 0.2); modelG.add(lB);
       let ver = -1, nDone = -1, cnt = 0;
       const pushPt = (x, y) => { if (cnt >= MAXP) return; pos[cnt * 3] = x; pos[cnt * 3 + 1] = YD; pos[cnt * 3 + 2] = -y; cnt++; };
+      // VR: Frequenz und Spannung am HF-Generator, der Rest am Pult
+      lab.griff({ art: 'dreh', obj: gen.knobs[0], name: 'Frequenz f', an: sF }, { art: 'dreh', obj: gen.knobs[1], name: 'Spannung U₀', an: sU }); lab.onFrame(() => { gen.setKnob(0, (S.f - 1) / 29); gen.setKnob(1, (S.U - 10) / 90); });
+      pult(lab, { x: 0.02, z: 0.47, titel: 'Zyklotron', teile: [{ art: 'wahl', name: 'Teilchen', an: segP }, { art: 'dreh', name: 'Magnetfeld B', text: 'Feld B', an: sB }, { art: 'dreh', name: 'Feinabstimmung Δf', text: 'fein Δf', an: sDF }, { art: 'taste', name: 'Teilchen starten', text: 'Start', pruef: () => S.p + '' + !!S.run, tu: seite('Teilchen starten') }, { art: 'taste', name: 'Zum Ende', text: 'Ende', pruef: () => S.p, tu: seite('Zum Ende') }, { art: 'taste', name: 'Messwert übernehmen', text: 'Messwert', farbe: 0x2f7d46, tu: seite('Messwert übernehmen') }] });
       const off = lab.onFrame(() => {
         const model = MM.model, run = S.run, st = stateAt(S.p);
         gen.displays[0].draw(fmt(fGen() / 1e6, 2), 'MHz'); gen.displays[1].draw(fmt(S.U, 0), 'kV');

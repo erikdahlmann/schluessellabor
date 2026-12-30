@@ -4,6 +4,7 @@
 //  und senden Licht bestimmter Wellenlängen aus (bei Sr, Ca, Ba, Cu: Molekülbanden).
 //  Handspektroskop mit Wellenlängenskala, Cobaltglas als Filter gegen das Na-Gelb.
 // ============================================================================
+import { pult, seite } from '../js/lib/griffe.js';
 import { viewHost } from '../js/lib/views.js';
 import { vertiefung, zuordnung } from '../js/lib/beobachten.js';
 import { bildsammlung, leinwand, lineal } from '../js/lib/foto.js';
@@ -255,6 +256,14 @@ ${KEYS.map(k => `<tr><td>${SALTS[k].el}</td><td>${SALTS[k].lines.filter(l => l[1
       { const s = G3.stativ(THREE, 0.19); s.position.set(-0.13, 0, 0.12); scene.add(s); }
       const modelG = new THREE.Group(); scene.add(modelG); const pool = glowPool(THREE, modelG, 30, 0xffffff, 0.008); const ph = pool.items.map(() => ({ t: Math.random() * 2, d: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).normalize() }));
       let ver = -1;
+      // VR: Magnesiastäbchen nehmen, in ein Salz tauchen, in die Flamme halten
+      const SCH = KEYS.map((_, i) => { const a = -0.95 + i * 0.32; return new THREE.Vector3(Math.sin(a) * 0.27, 0.012, -Math.cos(a) * 0.17); }), OHNE = KEYS.length + 2, RICHT = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, -0.72, -0.69).normalize()); let salz = null, inHand = false;
+      const setz = i => { const b = segS.querySelectorAll('button')[i]; if (b && !b.classList.contains('on')) b.click(); };
+      const probe = new THREE.Mesh(new THREE.SphereGeometry(0.0042, 16, 12), new THREE.MeshStandardMaterial({ color: 0xf4f2ec, roughness: 0.95 })); probe.position.y = 0.099; rod.add(probe); lab.onFrame(() => { probe.visible = inHand && salz != null; });
+      lab.griff({ art: 'nimm', obj: rod, punkt: [0, -0.115, 0], spitze: [0, 0.1, 0], r: 0.018, name: 'Magnesiastäbchen', still: true, lage: q => q.clone().multiply(RICHT), ziele: SCH.map((p, i) => ({ p: () => p, r: 0.04, name: SALTS[KEYS[i]].name, text: SALTS[KEYS[i]].name, wenn: () => salz == null, tu() {} })).concat([{ p: () => new THREE.Vector3(0, 0.2, 0), r: 0.05, name: 'Flamme', text: 'In der Flamme', wenn: () => salz != null, tu() {} }]),
+        bei(s) { if (!inHand) { inHand = true; salz = null; setz(OHNE); } for (let i = 0; i < SCH.length; i++) if (Math.hypot(s.x - SCH[i].x, s.z - SCH[i].z) < 0.03 && s.y < 0.045) { if (salz === i) return false; salz = i; return true; } const da = Math.hypot(s.x, s.z) < 0.035 && s.y > 0.135 && s.y < 0.31; setz(da && salz != null ? salz : OHNE); return false; },
+        fertig() { inHand = false; setz(salz ?? OHNE); } });
+      pult(lab, { x: -0.02, z: 0.24, titel: 'Beobachten', teile: [{ art: 'taste', name: 'Cobaltglas vor die Flamme', text: 'Cobaltglas', farbe: 0x2f5fe0, an: cF }, { art: 'taste', name: 'Unbekannte Probe X', text: 'Probe X', tu: () => setz(KEYS.length) }, { art: 'taste', name: 'Natrium und Kalium', text: 'Na + K', tu: () => setz(KEYS.length + 1) }, { art: 'taste', name: 'In die Farbtafel', text: 'Farbtafel', farbe: 0x2f7d46, tu: seite('In die Farbtafel') }] });
       const off = lab.onFrame((dt, t) => {
         if (ver !== S.ver) { ver = S.ver; const [r, g, b, a] = flameColor(L()); const salt = S.sample !== 'none';
           flame.set({ farbe: salt ? [r, g, b] : [0.3, 0.5, 0.95], anteil: salt ? 0.5 + 0.7 * a : 0.12 }); fl.color.setRGB(salt ? r : 0.3, salt ? g : 0.5, salt ? b : 1, THREE.SRGBColorSpace); cob.visible = S.filter; rod.visible = salt; }

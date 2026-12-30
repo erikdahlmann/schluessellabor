@@ -5,6 +5,7 @@
 //  1 Szeneneinheit = 1 Meter (realistische Größen!)
 // ============================================================================
 import * as bild from './bild.js';
+import { VR, kannVR } from './brille.js';
 let T = null;
 export async function loadThree() {
   if (T) return T;
@@ -24,7 +25,8 @@ export async function createLab(stage, opts = {}) {
   const { THREE, OrbitControls, UnrealBloomPass } = await loadThree();
   const o = Object.assign({ fov: 38, cam: [0.9, 0.7, 1.3], target: [0, 0.25, 0], table: [3.2, 1.6], bloom: [0.9, 0.55, 0.82], room: 1, anflug: true, mitte: [0, 0] }, opts);
 
-  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+  // Kantenglättung der Grafikschnittstelle braucht nur die VR-Ansicht; läuft gerade VR, wird deren Bildgeber weiterbenutzt
+  const vrDa = await kannVR(), renderer = VR.renderer || new THREE.WebGLRenderer({ antialias: vrDa, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NoToneMapping; renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.BasicShadowMap; // weiche Schatten: bild.weicheSchatten
@@ -52,13 +54,13 @@ export async function createLab(stage, opts = {}) {
   const post = bild.bildaufbau(THREE, renderer, UnrealBloomPass, [o.bloom[0] * 0.6, o.bloom[1], Math.min(0.98, o.bloom[2] + 0.08)]);
 
   function resize() {
-    const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
+    if (VR.an) return; const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
     const q = bild.stufe(), dpr = Math.min([1, 1.5, 2][q], devicePixelRatio || 1);
     renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); camera.aspect = w / h;
     camera.fov = w / h < 1.25 ? Math.min(62, o.fov * Math.pow(1.25 / (w / h), 0.8)) : o.fov; camera.updateProjectionMatrix();
     const W = Math.round(w * dpr), H = Math.round(h * dpr); post.groesse(W, H); bank.spiegel.setSize(W >> 1, H >> 1); bank.u.slG.value.set(1 / W, 1 / H);
   }
-  function setzeStufe(q) { post.stufe(q); bank.u.slK.value = q > 1 || (q === 1 && !matchMedia('(pointer:coarse)').matches) ? 1 : 0; key.shadow.mapSize.setScalar(q ? 2048 : 1024); key.shadow.map?.dispose(); key.shadow.map = null; resize(); }
+  function setzeStufe(q) { if (VR.an) return; post.stufe(q); bank.u.slK.value = q > 1 || (q === 1 && !matchMedia('(pointer:coarse)').matches) ? 1 : 0; key.shadow.mapSize.setScalar(q ? 2048 : 1024); key.shadow.map?.dispose(); key.shadow.map = null; resize(); }
   setzeStufe(bild.stufe());
   const ro = new ResizeObserver(resize); ro.observe(stage);
 
@@ -80,7 +82,7 @@ export async function createLab(stage, opts = {}) {
     if (!alive) return; raf = requestAnimationFrame(loop);
     const roh = (now - last) / 1000, dt = Math.min(0.05, roh); last = now;
     for (const f of frameFns) f(dt, now / 1000);
-    if (!visible || document.hidden) return;
+    if (VR.an || !visible || document.hidden) return; // in VR zeichnet vr.js
     if (flug < 1) { flug = Math.min(1, flug + dt / 1.5); setzeFlug(); }
     controls.update();
     if (bildNr < 4 || bildNr % 40 === 0) bild.veredeln(THREE, scene, ani); bildNr++;
@@ -93,17 +95,25 @@ export async function createLab(stage, opts = {}) {
   raf = requestAnimationFrame(loop);
   // Foto der Ansicht: sofort neu zeichnen und kopieren (der Bildpuffer ist danach leer)
   function foto() { flug = 1; camera.updateMatrixWorld(); bank.rendern(camera); post.rendern(scene, camera, performance.now() / 1000); const q = renderer.domElement, c = document.createElement('canvas'); c.width = q.width; c.height = q.height; c.getContext('2d').drawImage(q, 0, 0); return c; }
-  const buehne = stage.closest('.stage'); if (buehne) buehne.lab3d = { foto, camera, controls };
+  // Greifpunkte für die VR-Hände (Beschreibung in vr.js) und Dinge, die nur in VR auf dem Tisch stehen
+  const griffe = [], nurVR = new THREE.Group(); nurVR.visible = VR.an; scene.add(nurVR);
+  const buehne = stage.closest('.stage');
   // Test-Hook (?debug): Rechenzeit je Bild in ms, mit Warten auf die Grafikkarte
   if (/[?&]debug/.test(location.search)) window.slLab = { messen(n = 20) { const gl = renderer.getContext(), px = new Uint8Array(4), z = () => { bank.rendern(camera); post.rendern(scene, camera, 0); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }; z(); const t = performance.now(); for (let i = 0; i < n; i++) z(); return { ms: (performance.now() - t) / n, tri: renderer.info.render.triangles, px: [renderer.domElement.width, renderer.domElement.height], stufe: bild.STUFE }; } };
 
-  return {
-    THREE, scene, camera, renderer, controls, bloom: post.bloom, setRoom, key,
+  // In VR bleibt der Bildgeber über den Versuch hinaus bestehen, deshalb muss der Speicher von Hand frei werden
+  function raeumen() { scene.traverse(x => { x.geometry?.dispose(); if (x.isLight) x.shadow?.dispose?.(); for (const m of x.material ? [].concat(x.material) : []) { for (const k in m) if (m[k]?.isTexture) m[k].dispose(); if (m.uniforms) for (const k in m.uniforms) if (m.uniforms[k]?.value?.isTexture) m.uniforms[k].value.dispose(); m.dispose(); } }); if (scene.environment) scene.environment.dispose(); }
+  const lab = {
+    THREE, scene, camera, renderer, controls, bloom: post.bloom, setRoom, key, griffe, nurVR, vr: o.vr || {}, bank, zimmer,
+    griff(...g) { griffe.push(...g.filter(Boolean)); return g[0]; },
     onFrame: f => (frameFns.add(f), () => frameFns.delete(f)),
-    dispose() { alive = false; if (buehne?.lab3d?.foto === foto) delete buehne.lab3d; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); controls.dispose(); post.dispose(); bank.dispose(); zimmer.dispose(); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove(); }
+    neuMass() { if (renderer.domElement.parentElement !== stage) stage.prepend(renderer.domElement); setzeStufe(bild.stufe()); renderer.toneMapping = THREE.NoToneMapping; },
+    dispose() { alive = false; if (buehne?.lab3d?.foto === foto) delete buehne.lab3d; VR.modul?.los(lab); cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); controls.dispose(); post.dispose(); bank.dispose(); zimmer.dispose(); if (VR.renderer === renderer) { raeumen(); return; } renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove(); }
   };
+  if (buehne) buehne.lab3d = { foto, camera, controls, lab };
+  VR.modul?.fest(lab);
+  return lab;
 }
-
 // ---------------------------------------------------------------------------
 //  Gerätebausteine
 // ---------------------------------------------------------------------------

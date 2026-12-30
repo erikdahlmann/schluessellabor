@@ -4,6 +4,7 @@
 //  mit Schlitzgewichten, Maßstab, Ultraschall-Bewegungssensor + Interface.
 //  Physik: m_eff·ÿ = −D·y − b·ẏ  mit  m_eff = m + m_F/3  (reale Feder hat Masse)
 // ============================================================================
+import { ablage, taster, schildchen, plus, waehle } from '../js/lib/griffe.js';
 import { viewHost } from '../js/lib/views.js';
 import { beobachtungsreihe, zuordnung } from '../js/lib/beobachten.js';
 
@@ -354,6 +355,15 @@ export default {
       const onUp = () => { if (!S.held) return; S.held = false; lab.controls.enabled = true; cvs.style.cursor = ''; };
       cvs.addEventListener('pointerdown', onDown); cvs.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp);
       const disp = iface.displays[0];
+    // VR: Pendelkörper ziehen, Gewichte auflegen und abnehmen, Feder wechseln, Messung am Gerät starten
+    let y0 = 0; const oben = new THREE.Group(); body.add(oben); const discM = new THREE.Mesh(discGeo, discMat), topf = () => Math.round(S.m / 0.05) - 1;
+    lab.griff({ art: 'frei', obj: body, punkt: [0, -HANGER + 0.006, 0], r: 0.022, name: 'Pendelkörper', hand: 'zwick', text: () => `${fmt(S.y * 100, 1)} cm`, start() { S.held = true; y0 = S.y; }, zug(e) { S.y = clampY(y0 - e.d.y); S.v = 0; }, los() { S.held = false; } },
+      { art: 'nimm', obj: oben, muster: discM, kopie: true, r: 0.012, name: 'Gewicht abnehmen (50 g)', wenn: () => topf() > 0, ziele: [{ p: () => new THREE.Vector3(-0.03, 0.03, 0.185), r: 0.12, name: 'In die Ablage', tu: () => plus(sMass, -50) }] });
+    const ab = ablage(lab, { x: -0.03, z: 0.185, w: 0.17, d: 0.07, text: 'Gewichte je 50 g' }); for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { const d = new THREE.Mesh(discGeo, discMat); d.position.set(-0.05 + i * 0.05, 0.0088 + j * 0.0054, 0); ab.add(d); if (j) lab.griff({ art: 'nimm', obj: d, kopie: true, r: 0.016, name: 'Gewicht, 50 g', ziele: [{ p: () => body.localToWorld(new THREE.Vector3(0, -HANGER + 0.02, 0)), r: 0.08, name: 'Auf den Pendelkörper', tu: () => plus(sMass, 50) }] }); }
+    const fa = ablage(lab, { x: 0.21, z: 0.2, w: 0.24, d: 0.12, text: 'Schraubenfedern' }); SPRINGS.forEach((q, i) => { const f = makeSpring(THREE, q); f.update(q.L0); f.rotation.z = Math.PI / 2; f.position.set(-0.05, 0.018, (i - (SPRINGS.length - 1) / 2) * 0.036); fa.add(f); const t = schildchen(THREE, q.id || 'ABC'[i], { h: 0.014 }); t.rotation.x = -Math.PI / 2; t.position.set(-0.1, 0.0066, f.position.z); fa.add(t);
+      lab.griff({ art: 'nimm', obj: f, kopie: true, punkt: [0, -q.L0 / 2, 0], r: 0.014, name: q.name, ziele: [{ p: () => new THREE.Vector3(HX, Y_HOOK - 0.02, 0), r: 0.12, name: 'An den Haken hängen', tu: () => waehle(sSpring, q.id) }] }); });
+    taster(lab, iface, { p: [0.03, 0.09, 0.03], dreh: [-Math.PI / 2, 0, 0], name: 'Messung starten oder beenden', text: 'Messung', an: bRec });
+    lab.onFrame(() => { oben.position.set(0.026, -HANGER + 0.0088 + topf() * 0.0054, 0.012); });
       const off = lab.onFrame(() => {
         if (sv !== S.ver || lastSpring !== S.spring) {
           sv = S.ver;

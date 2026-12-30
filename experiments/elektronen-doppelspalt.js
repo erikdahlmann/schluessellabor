@@ -5,6 +5,7 @@
 //  λ = h/p mit p = √(2·m·e·U·(1 + eU/(2mc²)))   (de Broglie, relativistisch)
 //  Modell: Wahrscheinlichkeitswelle hinter dem Spalt, Welcher-Weg-Messung.
 // ============================================================================
+import { pult, seite } from '../js/lib/griffe.js';
 import { viewHost } from '../js/lib/views.js';
 import { bildsammlung, leinwand, lineal } from '../js/lib/foto.js';
 import { vertiefung, zuordnung } from '../js/lib/beobachten.js';
@@ -399,6 +400,9 @@ export default {
       const lW = label(THREE, 'Modell: Wahrscheinlichkeitswelle ψ (λ stark vergrößert)', { color: '#c7b6ff', size: 0.016 }); lW.position.set(0.15, Y + 0.075, 0); scene.add(lW);
       const ePool = glowPool(THREE, scene, 20, 0x86dcff, 0.008); const fly = [];
       let ver = -1, nDrawn = 0, flyAcc = 0;
+      // VR: Hochspannung am Netzgerät, Spalte und Strahl am Pult
+      lab.griff({ art: 'dreh', obj: psu.knobs[0], name: 'Beschleunigungsspannung U', an: sU });
+      pult(lab, { x: 0.12, z: 0.24, titel: 'Elektronenkanone und Detektor', teile: [{ art: 'wahl', name: 'Strahlstrom', text: 'Strahl', an: segR }, { art: 'wahl', name: 'Spalte öffnen und schließen', text: 'Spalte', an: segO }, { art: 'taste', name: 'Welcher-Weg-Messung', text: 'Weg', an: cWW }, { art: 'taste', name: 'Detektor löschen', text: 'Löschen', tu: seite('Detektor löschen') }, { art: 'taste', name: 'Bild aufnehmen', text: 'Bild', farbe: 0x2f7d46, tu: seite('Bild aufnehmen') }, { art: 'wahl', name: 'Anderer Aufbau', text: 'Aufbau', an: segV }] });
       const off = lab.onFrame((dt, t) => {
         const model = MM.model;
         psu.displays[0].draw((S.U / 1000).toFixed(0), 'kV'); psu.setKnob(0, (S.U - 20000) / 40000);
@@ -462,6 +466,9 @@ export default {
       const modelG = new THREE.Group(); scene.add(modelG);
       const cones = [0, 1].map(k => { const m = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 48, 1, true), new THREE.MeshBasicMaterial({ color: k ? 0xab93ff : 0x7fd6a0, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false, toneMapped: false })); m.rotation.z = Math.PI / 2; modelG.add(m); return m; });
       let key = '';
+      // VR
+      lab.griff({ art: 'dreh', obj: ps.knobs[0], name: 'Anodenspannung U', an: sUB }); lab.onFrame(() => ps.setKnob(0, (SB.U - 2000) / 3000));
+      pult(lab, { x: 0.02, z: 0.2, titel: 'Beugungsröhre', teile: [{ art: 'dreh', name: 'Anodenspannung U', text: 'U', an: sUB }, { art: 'taste', name: 'Bild der Ringe aufnehmen', text: 'Bild', farbe: 0x2f7d46, tu: seite('Bild der Ringe') }, { art: 'taste', name: 'Als inneren Ring übernehmen', text: 'innen', tu: seite('als inneren') }, { art: 'taste', name: 'Als äußeren Ring übernehmen', text: 'außen', tu: seite('als äußeren') }, { art: 'wahl', name: 'Anderer Aufbau', text: 'Aufbau', an: segV }] });
       const off = lab.onFrame(() => {
         const k = `${SB.U}|${MM.model}`; if (k !== key) { key = k; drawScreen(cv, SB.U, false); tex.needsUpdate = true; }
         ps.displays[0].draw(fmt(SB.U / 1000, 2), 'kV'); ps.displays[1].draw('250', 'mA');

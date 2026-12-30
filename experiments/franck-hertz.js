@@ -8,6 +8,7 @@
 //  Neon: Anregung bei ca. 18,7 eV, die angeregten Atome leuchten rot-orange – in der
 //  Röhre entstehen sichtbare Leuchtschichten, die mit wachsender Spannung zur Kathode wandern.
 // ============================================================================
+import { pult, seite } from '../js/lib/griffe.js';
 import { viewHost } from '../js/lib/views.js';
 import { zuordnung } from '../js/lib/beobachten.js';
 
@@ -458,6 +459,9 @@ export default {
       const lM = label(THREE, 'Elektronen stoßen mit Gasatomen', { color: '#c7b6ff', size: 0.012 }); lM.position.set(0, 0.05, 0); modelG.add(lM);
       const X3 = x => x <= 1 ? -0.056 + x * 0.096 : 0.04 + (x - 1) * 0.12;
       let acc = 0;
+      // VR: Spannungen am Betriebsgerät drehen, Ofen und Rampe am Pult
+      lab.griff({ art: 'dreh', obj: ctl.knobs[0], name: 'Beschleunigungsspannung U_B', an: sU }, { art: 'dreh', obj: ctl.knobs[1], name: 'Gegenspannung U_G', an: sG }, { art: 'dreh', obj: ctl.knobs[2], name: 'Solltemperatur', an: sT }); lab.onFrame(() => ctl.setKnob(2, (S.Tset - 120) / 90));
+      pult(lab, { x: 0.02, z: 0.42, titel: 'Franck-Hertz', teile: [{ art: 'wahl', name: 'Gasfüllung', text: 'Gas', an: sGas }, { art: 'taste', name: 'Ofenheizung', text: 'Ofen', an: cHeat }, { art: 'taste', name: 'Rampe starten oder beenden', text: 'Rampe', an: bRamp }, { art: 'taste', name: 'Messpunkt übernehmen', text: 'Messpunkt', farbe: 0x2f7d46, an: bPt }, { art: 'taste', name: 'Schreiber leeren', text: 'Leeren', an: bClr, pruef: () => performance.now() }] });
       const off = lab.onFrame(dt => {
         const g = S.gas, hg = g.oven, model = MM.model;
         oven.visible = hg; nstand.visible = !hg;

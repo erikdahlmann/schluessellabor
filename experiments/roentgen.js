@@ -6,6 +6,7 @@
 //  charakteristische Linien Kα, Kβ ab der K-Kante.
 //  Modell: Netzebenen mit Gangunterschied, Schalenmodell der Anode.
 // ============================================================================
+import { pult, seite, drehbau, schildchen } from '../js/lib/griffe.js';
 import { viewHost } from '../js/lib/views.js';
 import { vertiefung, zuordnung } from '../js/lib/beobachten.js';
 
@@ -302,6 +303,7 @@ export default {
     async function view3d(box, MM) {
       const { createLab, mats, makeDisplay, glassMaterial, label, glowSprite } = await import('../js/lib/lab3d.js');
       const G3 = await import('../js/lib/geraete.js');
+      const rk = []; // Drehknöpfe U, I, θ
       const lab = await createLab(box, { cam: [0.16, 0.33, 0.95], target: [0.08, 0.16, 0], table: [1.8, 1.2], bloom: [0.85, 0.45, 0.82], room: 0.45, minDist: 0.15, maxDist: 2.4, fov: 36 });
       const { THREE, scene } = lab; const M = mats(THREE);
       box.insertAdjacentHTML('beforeend', '<div class="hint">Drehen: ziehen · Zoom: Mausrad · Röntgenstrahlen sind unsichtbar (Modellansicht zeigt sie)</div>');
@@ -315,7 +317,7 @@ export default {
       const dispU = makeDisplay(THREE, 256, 96); const du = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.045), new THREE.MeshBasicMaterial({ map: dispU.tex, toneMapped: false })); du.position.set(0.4, 0.19, 0.181); scene.add(du);
       { const t = G3.schrift(THREE, 'Schul-Röntgengerät', { w: 0.13, h: 0.014 }); t.position.set(0.4, 0.284, 0.1815); scene.add(t);
         for (const [y, s] of [[0.25, 'Zählrate'], [0.19, 'Hochspannung']]) { const l = G3.schrift(THREE, s, { w: 0.05, h: 0.008 }); l.position.set(0.366, y - 0.028, 0.1815); scene.add(l); }
-        for (const x of [0.365, 0.4, 0.435]) { const k = new THREE.Mesh(new THREE.CylinderGeometry(0.0105, 0.012, 0.014, 40), M.knob); k.rotation.x = Math.PI / 2; k.position.set(x, 0.115, 0.187); scene.add(k); }
+        [[0.355, 'U'], [0.4, 'I'], [0.445, 'θ']].forEach(([x, t]) => { const k = drehbau(THREE), s = schildchen(THREE, t, { h: 0.0098 }); k.position.set(x, 0.118, 0.181); s.position.set(x, 0.0935, 0.1822); scene.add(k, s); rk.push(k); });
         const w = G3.schrift(THREE, 'Röntgenstrahlung', { w: 0.12, h: 0.016, farbe: '#111', bg: '#f0c419' }); w.position.set(0.4, 0.06, 0.1815); scene.add(w);
         for (const [w1, h1, x, y] of [[0.6, 0.018, 0, 0.312], [0.6, 0.018, 0, 0.028], [0.018, 0.3, -0.291, 0.17], [0.018, 0.3, 0.291, 0.17]]) bx(w1, h1, 0.012, x, y, 0.18, M.housing);
         const g = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.12, 24), M.steel); g.position.set(0.25, 0.17, 0.2); scene.add(g); for (const y of [0.12, 0.22]) { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.018, 16), M.steel); a.rotation.x = Math.PI / 2; a.position.set(0.25, y, 0.191); scene.add(a); }
@@ -344,6 +346,10 @@ export default {
       const beamOut = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.0025, 0.09, 8), bm()); beamOut.rotation.z = Math.PI / 2; beamOut.position.set(0.045, 0, 0); arm.add(beamOut);
       const lB = label(THREE, 'Modell: Röntgenstrahl (unsichtbar)', { color: '#c7b6ff', size: 0.014 }); lB.position.set(-0.05, Y + 0.06, 0.05); scene.add(lB);
       let acc = 0;
+      // VR: die drei Drehknöpfe am Gerät, Schalter und Kristall am Pult
+      lab.griff({ art: 'dreh', obj: rk[0], name: 'Anodenspannung U', an: sU, punkt: [0, 0, 0.012] }, { art: 'dreh', obj: rk[1], name: 'Emissionsstrom I', an: sI, punkt: [0, 0, 0.012] }, { art: 'dreh', obj: rk[2], name: 'Kristallwinkel θ', an: sTh, punkt: [0, 0, 0.012] });
+      lab.onFrame(() => { rk[0].rotation.z = 2.4 - (S.U - 10) / 25 * 4.8; rk[1].rotation.z = 2.4 - (S.I - 0.1) / 0.9 * 4.8; rk[2].rotation.z = 2.4 - (S.theta - 2) / 33 * 4.8; });
+      pult(lab, { x: 0.1, z: 0.31, titel: 'Röntgengerät', teile: [{ art: 'taste', name: 'Hochspannung', text: 'HV', an: cOn }, { art: 'wahl', name: 'Anode', an: segA }, { art: 'wahl', name: 'Kristall', an: segC }, { art: 'wahl', name: 'Filter', an: segF }, { art: 'taste', name: 'Messung starten oder beenden', text: 'Messung', an: bScan }, { art: 'taste', name: 'Spektren löschen', text: 'Löschen', tu: seite('Spektren löschen'), pruef: () => performance.now() }] });
       const off = lab.onFrame((dt) => {
         const model = MM.model, th = S.theta * Math.PI / 180;
         cry.rotation.y = th; arm.rotation.y = 2 * th;

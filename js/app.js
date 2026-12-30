@@ -1,6 +1,8 @@
 // ============================================================================
 //  app.js – Startseite, Routing (#<experiment-id>) und Versuchs-Rahmen
 // ============================================================================
+import './lib/takt.js'; // muss vor allen Versuchen geladen sein
+import { BRILLE, STUFEN, inBrille, stufeVR } from './lib/brille.js';
 import { tiefstellen } from './lib/tief.js';
 import { FIELDS, THEMEN, EXPERIMENTS, byId, fieldOf } from './registry.js';
 import * as ui from './lib/ui.js';
@@ -36,6 +38,7 @@ function renderHome(scrollTo) {
       <div class="btns"><a class="btn primary" href="#feld-wellen-felder">Zu den Versuchen</a><a class="btn" id="kopflink" href="#${KOPF[0][0]}">Im Bild: ${KOPF[0][1]}</a></div>
     </div>
   </section>
+  ${inBrille ? `<div class="wrap"><p class="vr-hinweis"><b>${BRILLE.name} erkannt.</b> <span>Öffne einen Versuch und drücke „In VR starten“. Grafik in VR: ${STUFEN[stufeVR.wert].name}.</span></p></div>` : ''}
   <div class="filter"><div class="wrap" role="group" aria-label="Versuche filtern">
     <button type="button" data-f="" aria-pressed="true">Alle ${EXPERIMENTS.length}</button>${Object.entries(ARTEN).map(([k, a]) => `<button type="button" data-f="${k}" aria-pressed="false"><i data-art="${k}"></i>${a.kurz} <small>${zahl(k)}</small></button>`).join('')}
   </div></div>

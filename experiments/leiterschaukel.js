@@ -7,6 +7,7 @@
 //  Modus Induktion (Handbuch-Grundversuch): Schaukel schwingt ohne Strom, U = l·v·B,
 //  µV-Verstärker ×10⁴, Messwerterfassung mit U(t) und v(t) (Ultraschallsensor).
 // ============================================================================
+import { pult, taster, seite } from '../js/lib/griffe.js';
 import { viewHost } from '../js/lib/views.js';
 import { beobachtungsreihe, vertiefung } from '../js/lib/beobachten.js';
 
@@ -481,6 +482,12 @@ export default {
         if (u < 0.65) { const k = (u - 0.35) / 0.3; return P(0, -LW, 0.055 - 0.11 * k); }
         const k = (u - 0.65) / 0.35; return P(0, -LW * (1 - k), -0.055);
       }
+      // VR: Stab mit der Hand führen (die Bewegung erzeugt wirklich Spannung), Magnet umdrehen, Strom drehen
+      let ph0 = 0; lab.griff({ art: 'frei', obj: swing, punkt: [0, -LW, 0.05], r: 0.014, hand: 'zwick', name: 'Kupferstab', text: () => S.mode === 'ind' ? `U = ${fmt(S.U * 1e6, 0)} µV` : `${fmt(S.phi * 180 / Math.PI, 0)}°`, pruef: () => Math.round(S.phi * 50), probe: [[0.04, 0, 0], [-0.04, 0, 0]], start() { S.hand = null; ph0 = S.phi; S.fuehr = { phi: ph0 }; }, zug(e) { S.fuehr = { phi: Math.max(-0.35, Math.min(0.35, ph0 + e.d.x / LW)) }; }, los() { S.fuehr = null; } },
+        { art: 'wahl', obj: magG, punkt: [0.14, YR, 0], r: 0.016, name: 'Magnet umdrehen', an: segO }, { art: 'dreh', obj: psu.knobs[0], name: 'Stromstärke I', an: sI }, { art: 'taste', obj: psu.knobs[1], punkt: [0, 0, 0.012], name: 'Strom', an: cOn });
+      taster(lab, psu, { p: [0.06, 0.13, 0.05], dreh: [-Math.PI / 2, 0, 0], name: 'Strom umpolen', text: 'Umpolen', tu: () => [...segPol.querySelectorAll('button')].find(b => !b.classList.contains('on')).click() });
+      taster(lab, amp, { p: [0.05, 0.11, 0.04], dreh: [-Math.PI / 2, 0, 0], name: 'Aufnahme', text: 'Aufnahme', an: bRec });
+      pult(lab, { x: 0.1, z: 0.23, titel: 'Leiterschaukel', teile: [{ art: 'wahl', name: 'Versuch', an: segMode }, { art: 'wahl', name: 'Zahl der Magnete', text: 'Magnete', an: segN }, { art: 'taste', name: 'Auslenken und loslassen', text: 'Loslassen', tu: seite('Auslenken und loslassen'), wenn: () => S.mode === 'ind' }, { art: 'taste', name: 'Anhalten', text: 'Halt', tu: seite('Anhalten'), wenn: () => S.mode === 'ind' }, { art: 'taste', name: 'Messwert übernehmen', text: 'Messwert', farbe: 0x2f7d46, tu: seite('Messwert übernehmen'), wenn: () => S.mode !== 'ind' }] });
       const off = lab.onFrame((dt, t) => {
         const model = MM.model;
         swing.rotation.z = S.phi;
@@ -526,7 +533,7 @@ export default {
         let a;
         if (ind) { const lb = len() * B0 * fB(S.phi), Fb = S.closed ? -lb * lb * vx() / R_LOOP : 0; a = (Fb * Math.cos(S.phi) - MASS * G * Math.sin(S.phi)) / (MASS * LW) - GAMMA_AIR * S.w; }
         else a = (F * Math.cos(S.phi) - MASS * G * Math.sin(S.phi)) / (MASS * LW) - GAMMA * S.w;
-        if (S.hand) { const q = S.hand; q.t += h; S.w = q.dir * 0.14; S.phi = q.dir ? q.dir * (-0.21 + 0.14 * q.t) : 0; if (q.t > 3) { S.hand = null; S.w = 0; } } else { S.w += a * h; S.phi += S.w * h; }
+        if (S.fuehr) { S.w = Math.max(-1.6, Math.min(1.6, (S.fuehr.phi - S.phi) * 16)); S.phi += S.w * h; } else if (S.hand) { const q = S.hand; q.t += h; S.w = q.dir * 0.14; S.phi = q.dir ? q.dir * (-0.21 + 0.14 * q.t) : 0; if (q.t > 3) { S.hand = null; S.w = 0; } } else { S.w += a * h; S.phi += S.w * h; }
         if (Math.abs(S.phi) > PHI_MAX) { S.phi = Math.sign(S.phi) * PHI_MAX; S.w = -0.3 * S.w; }
         S.U = Uind();
         if (S.recOn) { S.recT += h; recAcc += h; if (recAcc >= 0.01) { recAcc -= 0.01; S.rec.push([S.recT, S.U * GAIN + gauss(0.02), vx() + gauss(0.002)]); } if (S.recT > 40) stopRec(); }
@@ -534,6 +541,7 @@ export default {
       if (!ind) S.phi += gauss(0.00002);
       // Beobachtungen melden
       if (!ind && S.on && S.I > 0.8 && Math.abs(S.w) < 0.05 && Math.abs(S.phi) > 0.01 && Math.sign(S.phi) === Math.sign(F)) reiheK.melde((S.pol > 0 ? 'p' : 'm') + (S.nTop ? 'N' : 'S'), S.phi > 0 ? 'r' : 'l');
+      if (S.fuehr && S.mode === 'ind' && !S.edge && Math.abs(S.w) > 0.1 && Math.abs(S.phi) < 0.15) reiheU.melde((S.w > 0 ? 'r' : 'l') + (S.nTop ? 'N' : 'S'), S.U > 0 ? '+' : '-'); // von Hand in VR geführt
       if (S.hand && S.hand.t > 0.8) { const q = S.hand; if (q.dir) reiheU.melde((q.dir > 0 ? 'r' : 'l') + (S.nTop ? 'N' : 'S'), S.U > 0 ? '+' : '-'); else reiheU.melde('ruhe', '0'); }
       acc += dt;
       accR += dt; if (accR > 0.5 && S.recOn) { accR = 0; drawRec(); }

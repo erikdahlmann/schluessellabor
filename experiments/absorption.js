@@ -5,6 +5,7 @@
 //  Teil 2: Absorption ionisierender Strahlung – α, β, γ hinter Papier, Aluminium, Blei.
 //          T = e^(−μ·d) (β zusätzlich mit Reichweite), Zählrohr mit Torzeit, Nullrate 0,4 /s.
 // ============================================================================
+import { pult, vorrat, stelle } from '../js/lib/griffe.js';
 import { viewHost } from '../js/lib/views.js';
 import { beobachtungsreihe, vertiefung, zuordnung } from '../js/lib/beobachten.js';
 
@@ -246,6 +247,9 @@ export default {
       fM.colorWrite = false; fM.depthWrite = false; // nur der Schattenwerfer, sichtbar ist die räumliche Flamme
       const flame = add(new THREE.LatheGeometry([[0, -1], [0.55, -1], [0.95, -0.72], [1, -0.4], [0.82, 0.1], [0.45, 0.62], [0.12, 0.95], [0, 1]].map(([x, y]) => new THREE.Vector2(x, y)), 40), fM, 0.1, 0.193, 0); flame.scale.set(0.02, 0.064, 0.02); flame.castShadow = true;
       const scr = add(new THREE.BoxGeometry(0.01, 0.3, 0.4), new THREE.MeshStandardMaterial({ color: 0x9a978f, roughness: 0.95 }), 0.5, 0.19, 0); scr.receiveShadow = true; scene.add((() => { const s = G3.schirmplatte(THREE, 0.4, 0.3, 0.19); s.position.set(0.502, 0.19, 0); return s; })());
+      // VR: Salz in die Flamme halten, Lampe wechseln
+      vorrat(lab, { x: 0.13, z: 0.17, text: 'Salzstäbchen', an: segF, teile: [{ v: 0, text: 'ohne' }, { v: 1, text: 'NaCl' }, { v: 2, text: 'LiCl' }], ziel: () => new THREE.Vector3(0.1, 0.2, 0), zielname: 'In die Flamme halten' });
+      pult(lab, { x: -0.14, z: 0.18, titel: 'Lampe und Flamme', teile: [{ art: 'wahl', name: 'Lampe', an: segL }, { art: 'dreh', name: 'Salzmenge', text: 'Salz', an: sC }, { art: 'taste', name: 'Messwert übernehmen', text: 'Messwert', farbe: 0x2f7d46, tu: () => takeA() }, { art: 'wahl', name: 'Anderer Aufbau', text: 'Aufbau', an: segP }] });
       const off = lab.onFrame((dt, t) => {
         const lc = { na: 0xffd400, w: 0xfff1c8, hg: 0xcfe0ff }[S.lamp]; lampM.color.set(lc); light.color.set(lc); light.shadow.radius = 0.7; feuer.zeit(t);
         const fc = S.flame === 'na' ? 0xffd400 : S.flame === 'li' ? 0xff3b4a : 0x4a7cff; feuer.set({ farbe: S.flame === 'na' ? [1, 0.76, 0.1] : S.flame === 'li' ? [1, 0.08, 0.12] : [0.3, 0.5, 0.95], anteil: S.flame === 'none' ? 0.12 : 0.35 + 0.75 * S.c });
@@ -294,6 +298,10 @@ export default {
       const ctr = powerSupply(THREE, { w: 0.2, h: 0.1, d: 0.14, label: 'Zählgerät', displays: 1, knobs: 2, sockets: ['black'] }); ctr.position.set(0.24, 0, -0.12); ctr.rotation.y = -0.4; scene.add(ctr); const dN3 = ctr.displays[0]; scene.updateMatrixWorld(true);
       { const s = G3.schrift(THREE, '☢', { w: 0.014, h: 0.014, farbe: '#111', bg: '#f2c81a', gr: 0.8 }); s.position.set(-0.06, 0.03, 0.004); scene.add(s); }
       scene.add(cable(THREE, new THREE.Vector3(0.13, Y, 0), ctr.socketWorld(0), 0x151515, 0.03));
+      // VR: Platten zwischen Präparat und Zählrohr stellen, Präparat wechseln
+      vorrat(lab, { x: 0.2, z: 0.13, text: 'Platten', an: segM, teile: Object.entries(MAT).map(([, v], i) => ({ v: i, text: v.name, name: v.name })), ziel: () => new THREE.Vector3(-0.025, Y, 0), zielname: 'Vor das Präparat stellen', nach: () => { if (S.d <= 0) stelle(sD, 1); } });
+      vorrat(lab, { x: -0.09, z: 0.13, text: 'Präparate', an: selS, teile: [{ v: 'none', text: 'leer', name: 'kein Präparat' }, ...Object.entries(SRC).map(([k, v]) => ({ v: k, text: v.name }))], ziel: () => new THREE.Vector3(-0.056, Y, 0), zielname: 'In den Halter setzen', r: 0.08 });
+      pult(lab, { x: 0.05, z: 0.25, titel: 'Zählgerät', teile: [{ art: 'dreh', name: 'Dicke d', text: 'Dicke', an: sD }, { art: 'taste', name: 'Start', farbe: 0x2f7d46, tu: () => { S.N = 0; S.tc = 0; S.run = true; gZ.led(true); }, pruef: () => S.run + '' + S.tc }, { art: 'taste', name: 'Stopp', tu: () => { S.run = false; gZ.led(false); }, pruef: () => performance.now() }, { art: 'wahl', name: 'Torzeit', an: selG }, { art: 'taste', name: 'Messwert übernehmen', text: 'Messwert', farbe: 0x2f7d46, tu: () => takeB() }, { art: 'wahl', name: 'Anderer Aufbau', text: 'Aufbau', an: segP }] });
       const off = lab.onFrame(() => {
         const dm2 = S.d / 1000 * 1.5; plate.visible = S.d > 0; plate.scale.x = Math.max(0.0008, dm2); plate.material.color.set(S.mat === 'pb' ? 0x5d646a : S.mat === 'al' ? 0xb9c2c8 : 0xefe9dc); plate.position.x = -0.03 + dm2 / 2;
         src.visible = S.src !== 'none'; dN3.draw(String(S.N));

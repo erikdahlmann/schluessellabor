@@ -15,9 +15,11 @@ Durchführbar: Federpendel, Wellenwanne, Fadenstrahlrohr, Doppelspalt, Gitter, M
 - `js/lib/` – Bausteine: 3D-Labor mit Modell-Bausteinen (Pfeile, Beschriftungen, Leuchtpunkte), Umschalter 2D/3D und Real/Modell (`views.js`), Diagramm, Ausgleichsrechnung, CSV, Bedienelemente
 - `js/lib/bild.js` – Bildaufbau der 3D-Ansichten: Laborraum, Tischspiegelung, weiche Schatten, Umgebungsverdeckung; drei Grafikstufen (`?qualitaet=0|1|2`, sonst automatisch)
 - `js/lib/geraete.js` – Laborgeräte (Stativ, Spule, Oszilloskop, Multimeter, Flamme …), `js/lib/tief.js` – echte Indizes für U_A, P_ein …
+- `js/lib/brille.js` – erkennt die VR-Brille und wählt die Grafikstufe (`?vrstufe=0–3` legt sie fest)
+- `js/lib/vr.js` – VR-Ansicht (WebXR): Hände, Greifen, Bedientafeln links und rechts, Gehen; `vr-hand.js` Hand und Ärmel, `vr-tafel.js` Tafeln, `griffe.js` Knöpfe, Pulte und Ablagen für die Versuche, `takt.js` Bildtakt der Brille
 - `raum/` – Panorama des Laborraums und Tischplatte (selbst gerendert)
 - `bilder/` – Kopfbilder je Versuch (KI-generiert), `bilder/labor/` – Kachelbilder der Startseite, aufgenommen in den 3D-Aufbauten
 - `experiments/<id>.js` – je ein Versuch; Vorlage `experiments/_vorlage.js`
 - `lib/three/` – Three.js r169 (MIT-Lizenz) lokal, `fonts/` – Archivo und IBM Plex (SIL OFL) lokal
 
-Keine externen Dienste. Im Browserspeicher steht nur, welche Ansicht zuletzt gewählt war. Start nur über einen Webserver (ES-Module).
+Keine externen Dienste. Im Browserspeicher stehen nur die zuletzt gewählte Ansicht und die Grafikstufe der Brille. VR braucht https oder localhost. Start nur über einen Webserver (ES-Module).

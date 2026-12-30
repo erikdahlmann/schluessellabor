@@ -5,6 +5,7 @@
 //  Ring: L_r·dI_r/dt + R_r·I_r = −d(M·I)/dt,  Kraft F = I·I_r·dM/dz (abstoßend, Lenz).
 //  Wechselspannung: Ring schwebt. Gleichspannung: Ring springt beim Einschalten.
 // ============================================================================
+import { pult, vorrat, taster, seite, schildchen } from '../js/lib/griffe.js';
 import { viewHost } from '../js/lib/views.js';
 import { beobachtungsreihe, vertiefung } from '../js/lib/beobachten.js';
 
@@ -335,6 +336,7 @@ export default {
     }
 
     // ======================= Ansicht 3D =======================
+    const ringVorrat = (lab, o) => vorrat(lab, { text: 'Ringe', an: segR, je: 4, raster: 0.066, r: 0.12, ...o, teile: [['Al', 'Aluminiumring'], ['Schlitz', 'Geschlitzter Ring'], ['Cu', 'Kupferring'], ['kalt', 'Gekühlter Ring']].map(([t, n], i) => ({ v: i, name: n, still: i === 0, punkt: [0, 0.012, 0.018], bau: T => { const g = new T.Group(), m = new T.Mesh(new T.TorusGeometry(0.025, 0.004, 14, 48, i === 1 ? 6.05 : 6.2832), new T.MeshStandardMaterial({ color: [0xb9bec2, 0xb9bec2, 0xc47a4a, 0xb8d4e6][i], metalness: 0.9, roughness: 0.3 })), s = schildchen(T, t, { h: 0.0098 }); m.rotation.x = Math.PI / 2; m.position.set(0, 0.006, -0.002); s.position.set(0, 0.0012, -0.002); s.rotation.x = -Math.PI / 2; g.add(m, s); return g; } })) });
     async function view3d(box, MM) {
       const { createLab, mats, cable, label, arrow, glowPool, makeDisplay } = await import('../js/lib/lab3d.js');
       const G3 = await import('../js/lib/geraete.js');
@@ -374,6 +376,11 @@ export default {
       const lineMat = new THREE.LineBasicMaterial({ color: 0x86dcff, transparent: true, opacity: 0.6, toneMapped: false });
       for (const pts of fieldLines) for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; const g = new THREE.BufferGeometry().setFromPoints(pts.map(([r, h]) => new THREE.Vector3(r * Math.cos(a), CT + h, r * Math.sin(a)))); modelG.add(new THREE.Line(g, lineMat)); }
       const aF = arrow(THREE, 0xff7a8a, { radius: 0.0025, head: 0.016 }), aG = arrow(THREE, 0x7fd6a0, { radius: 0.0025, head: 0.016 }); modelG.add(aF, aG);
+      // VR: Ringe auflegen, Stelltrafo drehen, einschalten
+      ringVorrat(lab, { x: -0.02, z: 0.2, ziel: () => new THREE.Vector3(0, CT + 0.03, 0), zielname: 'Auf die Spule legen' });
+      lab.griff({ art: 'dreh', obj: knob, achse: [0, 1, 0], punkt: [0, 0.01, 0.02], r: 0.028, name: 'Stelltrafo', an: sAC }, { art: 'dreh', obj: knob, achse: [0, 1, 0], punkt: [0, 0.01, 0.02], r: 0.028, name: 'Gleichspannung', an: sDC });
+      taster(lab, st, { p: [0.055, 0.045, 0.102], name: 'Spule ein- und ausschalten', text: 'Ein / Aus', an: bOn, pruef: () => S.on }); taster(lab, st, { p: [0.0, 0.045, 0.102], name: 'Ring zurücklegen', text: 'Ring', farbe: 0x3a6ea5, tu: resetRing, still: true, pruef: () => performance.now() });
+      pult(lab, { x: 0.27, z: 0.2, titel: 'Versuch', teile: [{ art: 'wahl', name: 'Gleich- oder Wechselspannung', text: '~ oder =', an: segM }, { art: 'taste', name: 'Ring festhalten', text: 'Festhalten', an: cH }, { art: 'taste', name: 'Zeitlupe', an: cS }, { art: 'wahl', name: 'Anderer Aufbau', text: 'Aufbau', an: segA }] });
       const ePool = glowPool(THREE, modelG, 16, 0x86dcff, 0.008), cPool = glowPool(THREE, modelG, 20, 0xf2ac74, 0.008); let eph = 0, cph = 0;
       const off = lab.onFrame(dt => {
         if (ringKey !== S.ring) { ringKey = S.ring; buildRing(); }
@@ -517,6 +524,12 @@ export default {
         const c = new THREE.CatmullRomCurve3([new THREE.Vector3(-0.33, YA, 0), new THREE.Vector3(-0.34, YA + r * Math.cos(a), r * Math.sin(a)), new THREE.Vector3(-0.08, YA + 1.6 * r * Math.cos(a), 1.6 * r * Math.sin(a)), new THREE.Vector3(0.2, YA + r * Math.cos(a), r * Math.sin(a)), new THREE.Vector3(0.17, YA, 0)]);
         modelG.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(c.getPoints(40)), lineMat)); }
       const aF = arrow(THREE, 0xff7a8a, { radius: 0.0025, head: 0.016 }); modelG.add(aF);
+      // VR: hängenden Ring anhalten, Taster drücken und loslassen, Spannung drehen
+      let rz0 = 0; lab.griff({ art: 'frei', obj: ringG, punkt: [-0.0275, 0, 0.004], r: 0.012, hand: 'zwick', name: 'Ring', text: () => `${fmt(S.z * 100, 1)} cm`, probe: [[-0.04, 0, 0]], start() { rz0 = S.z; }, zug(e) { S.z = Math.max(0, Math.min(0.12, rz0 - e.d.x)); S.v = 0; } },
+        { art: 'dreh', obj: ak.knobs[0], name: 'Spannung U', an: sUB }); lab.onFrame(() => ak.setKnob(0, S.Ub / UB_MAX));
+      taster(lab, ak, { p: [0.03, 0.12, 0.03], dreh: [-Math.PI / 2, 0, 0], r: 0.014, name: 'Taster (gedrückt halten)', text: 'Taster', tu() {}, halten: press, pruef: () => S.I > 0.01 });
+      ringVorrat(lab, { x: -0.08, z: 0.19, ziel: () => new THREE.Vector3(XE - D0 - 0.02, YA + 0.02, 0), zielname: 'An die Fäden hängen' });
+      pult(lab, { x: 0.2, z: 0.26, titel: 'Versuch', teile: [{ art: 'wahl', name: 'Polung', an: segPo }, { art: 'taste', name: 'Messwert übernehmen', text: 'Messwert', farbe: 0x2f7d46, tu: seite('Messwert übernehmen') }, { art: 'wahl', name: 'Anderer Aufbau', text: 'Aufbau', an: segA }] });
       const ePool = glowPool(THREE, modelG, 16, 0x86dcff, 0.008); let eph = 0;
       const off = lab.onFrame(dt => {
         if (rk !== S.ring) { rk = S.ring; buildR(); }

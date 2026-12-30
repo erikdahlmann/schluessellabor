@@ -5,6 +5,7 @@
 //  Zufällige Impulse (Poisson-Prozess). Messungen: Kennlinie, Nullrate,
 //  Abstandsgesetz, Häufigkeitsverteilung der Impulszahlen.
 // ============================================================================
+import { pult, vorrat, seite, drehbau } from '../js/lib/griffe.js';
 import { viewHost } from '../js/lib/views.js';
 import { vertiefung } from '../js/lib/beobachten.js';
 
@@ -324,12 +325,16 @@ export default {
       add(new THREE.PlaneGeometry(0.06, 0.022), new THREE.MeshBasicMaterial({ map: dT3.tex, toneMapped: false }), -0.065, 0.045, 0.0805, ctr);
       add(new THREE.PlaneGeometry(0.06, 0.022), new THREE.MeshBasicMaterial({ map: dU3.tex, toneMapped: false }), 0.005, 0.045, 0.0805, ctr);
       const ledM = new THREE.MeshBasicMaterial({ color: 0x3a1410, toneMapped: false }); add(new THREE.SphereGeometry(0.005, 12, 8), ledM, 0.07, 0.08, 0.08, ctr);
-      add(new THREE.CylinderGeometry(0.018, 0.018, 0.004, 24), M.black, 0.07, 0.04, 0.081, ctr).rotation.x = Math.PI / 2;
+      add(new THREE.CylinderGeometry(0.018, 0.018, 0.002, 32), M.black, 0.07, 0.04, 0.0805, ctr).rotation.x = Math.PI / 2; const uKnopf = drehbau(THREE); uKnopf.position.set(0.07, 0.04, 0.0812); ctr.add(uKnopf); lab.onFrame(() => { uKnopf.rotation.z = 2.4 - (S.U - 250) / 400 * 4.8; });
       let cab = null;
       // Modell: Bahnen
       const modelG = new THREE.Group(); scene.add(modelG);
       const lines = Array.from({ length: 30 }, () => { const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]); const m = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, toneMapped: false }); const l = new THREE.Line(g, m); l.visible = false; modelG.add(l); return l; });
       let rLast = -1;
+      // VR: Zählrohr auf der Schiene schieben, Präparat wechseln, Zählgerät bedienen
+      lab.griff({ art: 'schieb', obj: tube, punkt: [0.085, YA, 0.0095], r: 0.016, name: 'Zählrohr schieben', an: sR, achse: [1, 0, 0], jeM: 100 }, { art: 'dreh', obj: uKnopf, name: 'Zählrohrspannung U', an: sU });
+      vorrat(lab, { x: 0.02, z: 0.13, text: 'Präparate', an: selS, je: 8, raster: 0.05, teile: Object.entries(SRC).map(([k, v]) => ({ v: k, name: v.name, text: { none: 'leer', sr: 'Sr-90', am: 'Am-241', co: 'Co-60', ra: 'Ra-226', ba: 'Ba-137m', nuss: 'Nuss', ziegel: 'Ziegel' }[k] || k })), ziel: () => new THREE.Vector3(XS0 - 0.006, YA, 0), zielname: 'In den Halter setzen' });
+      pult(lab, { x: 0.08, z: 0.25, titel: 'Zählgerät', teile: [{ art: 'taste', name: 'Start', farbe: 0x2f7d46, an: bStart, pruef: () => S.N + '' + S.tc + S.run }, { art: 'taste', name: 'Stopp', tu: seite('Stopp'), pruef: () => performance.now() }, { art: 'taste', name: 'Null', tu: seite('Null'), pruef: () => performance.now() }, { art: 'wahl', name: 'Torzeit', an: selG }, { art: 'taste', name: 'Lautsprecher', text: 'Ton', an: cT }, { art: 'taste', name: 'Messwert übernehmen', text: 'Messwert', farbe: 0x2f7d46, tu: seite('Messwert übernehmen') }] });
       const off = lab.onFrame(() => {
         const xw = XS0 + S.r; tube.position.x = xw;
         if (Math.abs(rLast - S.r) > 1e-6) { rLast = S.r; if (cab) scene.remove(cab); cab = cable(THREE, new THREE.Vector3(xw + 0.12, YA, 0), new THREE.Vector3(0.25, 0.03, -0.1), 0x151515, 0.05); scene.add(cab); }

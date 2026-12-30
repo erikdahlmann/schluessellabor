@@ -3,6 +3,7 @@
 //  2D-Aufbau (SVG): Netzgerät – Rastersteckplatte mit STE-Bausteinen –
 //  Sensor-Interface (Spannung parallel zu C, Strom in Reihe).
 // ============================================================================
+import { pult, vorrat, seite } from '../js/lib/griffe.js';
 import { viewHost } from '../js/lib/views.js';
 import { zuordnung } from '../js/lib/beobachten.js';
 const R_VALUES = [1e3, 2.2e3, 4.7e3, 10e3, 22e3, 47e3, 100e3];
@@ -503,6 +504,11 @@ export default {
       let lQ = label(THREE, 'Q', { color: '#ece6dc', size: 0.011 }); lQ.position.set(0, -0.045, 0); capG.add(lQ);
       const lead = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0.06, Y0 + 0.036, 0), new THREE.Vector3(0.06, 0.088, 0)]), new THREE.LineDashedMaterial({ color: 0xab93ff, dashSize: 0.004, gapSize: 0.003 })); lead.computeLineDistances(); modelG.add(lead);
       let lastQtxt = '', lastScr = 0;
+      // VR: Umschalter kippen, Widerstand und Kondensator tauschen, Spannung drehen
+      lab.griff({ art: 'wahl', obj: lever, punkt: [-0.026, 0.004, 0], r: 0.012, name: 'Umschalter', an: seg }, { art: 'dreh', obj: ps.knobs[0], name: 'Spannung U₀', an: sU });
+      vorrat(lab, { x: -0.21, z: 0.19, text: 'Widerstände', an: sR, je: 7, raster: 0.05, teile: R_VALUES.map(r => ({ v: r, text: kOhm(r), name: 'Widerstand ' + kOhm(r) })), ziel: () => new THREE.Vector3(-0.02, Y0 + 0.02, -0.08), zielname: 'Auf das Steckbrett' });
+      vorrat(lab, { x: 0.18, z: 0.19, text: 'Kondensatoren', an: sC, je: 6, raster: 0.05, teile: C_VALUES.map(c => ({ v: c, text: uF(c), name: 'Kondensator ' + uF(c) })), ziel: () => new THREE.Vector3(0.06, Y0 + 0.02, 0), zielname: 'Auf das Steckbrett' });
+      pult(lab, { x: 0, z: 0.31, titel: 'Messwerterfassung', teile: [{ art: 'taste', name: 'Messung starten oder beenden', text: 'Messung', an: bRec }, { art: 'wahl', name: 'Abtastintervall', text: 'Δt', an: segDt }, { art: 'wahl', name: 'Zeitraffer', an: segSp }, { art: 'taste', name: 'Kondensator kurzschließen', text: 'Kurzschluss', tu: seite('Kondensator kurzschließen'), pruef: () => S.Q }] });
       const off = lab.onFrame((dt, t) => {
         ps.displays[0].draw(S.U0.toFixed(1), 'V'); ps.setKnob(0, S.U0 / 12);
         ifc.displays[0].draw(fmt(S.mU, 3), 'V'); ifc.displays[1].draw(fmt(S.mI * 1e3, 3), 'mA');

@@ -5,6 +5,7 @@
 //  Yt-Betrieb mit Triggerung, XY-Betrieb (Lissajous), Cursor für ΔU und Δt.
 //  Modell: Braunsche Röhre mit Ablenkplatten, Sägezahn der Zeitablenkung.
 // ============================================================================
+import { pult, seite } from '../js/lib/griffe.js';
 import { viewHost } from '../js/lib/views.js';
 import { bildsammlung, schirm } from '../js/lib/foto.js';
 import { vertiefung, zuordnung } from '../js/lib/beobachten.js';
@@ -371,6 +372,13 @@ export default {
       const beam = new THREE.Line(beamGeo, new THREE.LineBasicMaterial({ color: 0x7dffb8, toneMapped: false })); tubeG.add(beam);
       const bspot = glowSprite(THREE, 0xc8ffe0, 0.012); tubeG.add(bspot);
       let acc = 0;
+      // VR: die Drehknöpfe des Oszilloskops sind echte Rastschalter
+      const K = osz.knoepfe, kn = (i, q) => lab.griff({ obj: K[i], punkt: [0, 0, 0.01], r: 0.006, ...q });
+      kn(0, { art: 'dreh', sinn: -1, name: 'CH1, Volt je Kästchen', an: segV1 }); kn(1, { art: 'dreh', sinn: -1, name: 'CH2, Volt je Kästchen', an: segV2 }); kn(2, { art: 'dreh', sinn: -1, name: 'Zeitablenkung', an: selT });
+      kn(3, { art: 'dreh', name: 'CH1, Kopplung', an: segC1 }); kn(4, { art: 'dreh', name: 'Signal an CH2', an: segC2 }); kn(5, { art: 'dreh', name: 'Triggerpegel', an: sL }); kn(6, { art: 'dreh', name: 'Triggerflanke', an: segTr }); kn(7, { art: 'dreh', name: 'Yt- oder XY-Betrieb', an: segXY });
+      lab.griff({ art: 'dreh', obj: gen.knobs[0], name: 'Frequenz, fein', an: sFine }, { art: 'dreh', obj: gen.knobs[1], name: 'Amplitude Û', an: sU }, { art: 'dreh', obj: gen.knobs[2], name: 'Offset', an: sO });
+      lab.onFrame(() => { gen.setKnob(0, (S.fine - 1) / 9); gen.setKnob(1, S.U / 8); gen.setKnob(2, (S.off + 4) / 8); });
+      pult(lab, { x: -0.12, z: 0.23, titel: 'Generator und Aufnahme', teile: [{ art: 'wahl', name: 'Signalform', text: 'Signal', an: segW }, { art: 'wahl', name: 'Frequenzbereich', text: 'Bereich', an: segR }, { art: 'taste', name: 'Schirmbild aufnehmen', text: 'Bild', farbe: 0x2f7d46, tu: seite('Schirmbild aufnehmen') }, { art: 'taste', name: 'Periode und Amplitude übernehmen', text: 'T und Û', farbe: 0x2f7d46, tu: seite('Periode und Amplitude') }] });
       const off = lab.onFrame(dt => {
         gen.displays[0].draw(S.geheim ? '---' : f() >= 1000 ? fmt(f() / 1000, 2) : fmt(f(), 0), f() >= 1000 ? 'kHz' : 'Hz'); gen.displays[1].draw(S.geheim ? '---' : fmt(S.U, 1), 'V');
         const model = MM.model; tubeG.visible = model; if (huelle.m !== model) { huelle.m = model; for (const h of huelle) { const u = h.userData; h.transparent = model || u.tr; h.opacity = u.op * (model ? 0.13 : 1); h.depthWrite = !model && u.dw; h.needsUpdate = true; } } scr.material.transparent = model; scr.material.opacity = model ? 0.75 : 1;

@@ -5,6 +5,7 @@
 //  ⇒ r = √(9ηv / (2(ρ_Öl − ρ_Luft)g)),  q = m·g·d / U
 //  Modell: Kräfte am Tröpfchen, Ladung als Zahl überschüssiger Elektronen.
 // ============================================================================
+import { pult, seite } from '../js/lib/griffe.js';
 import { viewHost } from '../js/lib/views.js';
 
 const E0 = 1.602e-19, ETA = 1.81e-5, RHO = 875 - 1.2, G = 9.81, D = 6.0e-3, KT = 4.1e-21;
@@ -283,6 +284,17 @@ export default {
       modelG.add(aFe, aFg, aFr);
       const selRing = new THREE.Mesh(new THREE.TorusGeometry(0.0022, 0.0002, 6, 24), new THREE.MeshBasicMaterial({ color: 0x7fd6a0, toneMapped: false })); scene.add(selRing);
       let lblTxt = '', lbl = null;
+      // VR: Gummiball drücken, Spannung am Netzgerät drehen, Tröpfchen auswählen und messen
+      const mcv = document.createElement('canvas'); mcv.width = 640; mcv.height = 520; const mg = mcv.getContext('2d'), mtx = new THREE.CanvasTexture(mcv); mtx.colorSpace = THREE.SRGBColorSpace; // Bildschirm am Mikroskop
+      const mon = new THREE.Group(); mon.position.set(-0.24, 0, -0.02); mon.rotation.y = 0.35; lab.nurVR.add(mon); { const g = new THREE.Mesh(new THREE.BoxGeometry(0.226, 0.188, 0.016), M.housing), f = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.1706), new THREE.MeshBasicMaterial({ map: mtx, toneMapped: false })), s = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.05, 16), M.steel), u = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.052, 0.008, 40), M.black); g.position.y = f.position.y = 0.14; f.position.z = 0.0085; s.position.y = 0.025; u.position.y = 0.004; g.castShadow = true; mon.add(g, f, s, u); }
+      let mz = 0; lab.onFrame(dt => { if (!lab.nurVR.visible || (mz += dt) < 0.05) return; mz = 0; const g = mg, Y = y => 236 - y / VIEW * 220; g.fillStyle = '#050607'; g.fillRect(0, 0, 640, 520); g.fillStyle = '#17150f'; g.beginPath(); g.arc(320, 236, 226, 0, 7); g.fill(); g.strokeStyle = '#8c8a80'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(320, 14); g.lineTo(320, 458); for (let k = -25; k <= 25; k++) { const y = Y(k * SKT), L = k % 5 ? 7 : 15; if (y > 12 && y < 460) { g.moveTo(320 - L, y); g.lineTo(320 + L, y); } } g.stroke();
+        for (const d of S.drops) { const x = 320 + d.x * 220, y = Y(d.y), r = 2 + d.r * 2.4e6; g.fillStyle = 'rgba(255,214,140,.25)'; g.beginPath(); g.arc(x, y, r * 2.2, 0, 7); g.fill(); g.fillStyle = '#ffeec6'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); if (d === S.sel) { g.strokeStyle = '#86dcff'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, r * 2.2 + 7, 0, 7); g.stroke(); } }
+        g.fillStyle = '#ece6dc'; g.font = '600 30px "IBM Plex Sans", sans-serif'; g.textAlign = 'left'; g.fillText(`U = ${fmt(S.on ? S.U : 0, 1)} V`, 24, 500); g.textAlign = 'right'; g.fillText(`t = ${fmt(S.sw.t, 2)} s`, 616, 500); mtx.needsUpdate = true; });
+      let quetsch = 0; lab.griff({ art: 'dreh', obj: psu.knobs[0], name: 'Spannung U', an: sU }, { art: 'dreh', obj: psu.knobs[1], name: 'Feinregler', an: sUf },
+        { art: 'taste', obj: bulb, punkt: [0, 0.004, 0.01], r: 0.014, name: 'Gummiball drücken', pruef: () => S.drops[0]?.r, tu() { quetsch = 1; seite('Neu einsprühen')(); } });
+      lab.onFrame(dt => { quetsch = Math.max(0, quetsch - dt * 2.5); bulb.scale.x = 1.25 - 0.35 * Math.sin(quetsch * Math.PI); psu.setKnob(1, (sUf.get() + 10) / 20); });
+      const waehl = () => { const L = S.drops.filter(d => d); if (L.length) S.sel = L[(L.indexOf(S.sel) + 1) % L.length]; };
+      pult(lab, { x: 0.02, z: 0.2, titel: 'Beobachtung', teile: [{ art: 'wahl', name: 'Nächstes Tröpfchen', text: 'Tröpfchen', tu: waehl, pruef: () => S.drops.indexOf(S.sel) }, { art: 'taste', name: 'Spannung', text: 'U ein / aus', an: cOn }, { art: 'wahl', name: 'Polung', an: segP }, { art: 'taste', name: 'Schwebespannung merken', text: 'U merken', tu: seite('Schwebespannung merken') }, { art: 'taste', name: 'Stoppuhr', an: bSW }, { art: 'taste', name: 'Messwert übernehmen', text: 'Messwert', farbe: 0x2f7d46, tu: seite('Messwert übernehmen') }] });
       const off = lab.onFrame((dt, t) => {
         const model = MM.model;
         psu.displays[0].draw((S.on ? S.U : 0).toFixed(0), 'V'); psu.setKnob(0, S.U / 600);

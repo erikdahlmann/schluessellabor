@@ -47,6 +47,7 @@ export class Chart {
     return { x0, x1, y0, y1 };
   }
   draw(scharf = 0) {
+    this.cv.slV = (this.cv.slV || 0) + 1; // die VR-Tafel erkennt daran ein neues Bild
     const { cv, host } = this; const W = host.clientWidth, H = host.clientHeight; if (!W || !H) return;
     const dpr = scharf || (HELL.an ? 2 : Math.min(2, devicePixelRatio || 1)); cv.width = W * dpr; cv.height = H * dpr;
     const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);

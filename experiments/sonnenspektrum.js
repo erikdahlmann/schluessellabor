@@ -5,6 +5,7 @@
 //  von Spektrallampen; Lupe für die Natrium-Doppellinie.
 //  Lage auf dem Schirm (1. Ordnung): x = a·tan(arcsin(λ/g))
 // ============================================================================
+import { pult, seite } from '../js/lib/griffe.js';
 import { viewHost } from '../js/lib/views.js';
 import { zuordnung } from '../js/lib/beobachten.js';
 import { leinwand, lineal, speichern } from '../js/lib/foto.js';
@@ -225,7 +226,7 @@ ${FRAUN.slice().sort((a, b) => b[1] - a[1]).map(l => `<tr><td>${l[0]}</td><td>${
     // ======================= Ansicht 3D =======================
     async function view3d(box, MM) {
       const { createLab, mats, label } = await import('../js/lib/lab3d.js'), G3 = await import('../js/lib/geraete.js');
-      const lab = await createLab(box, { cam: [-0.3, 0.4, 0.62], target: [0.12, 0.11, -0.12], table: [2.4, 1.5], bloom: [0.6, 0.45, 0.85], room: 0.12, minDist: 0.2, maxDist: 3, fov: 40 });
+      const lab = await createLab(box, { vr: { x: -0.25 }, cam: [-0.3, 0.4, 0.62], target: [0.12, 0.11, -0.12], table: [2.4, 1.5], bloom: [0.6, 0.45, 0.85], room: 0.12, minDist: 0.2, maxDist: 3, fov: 40 });
       const { THREE, scene } = lab; const M = mats(THREE);
       box.insertAdjacentHTML('beforeend', '<div class="hint">Drehen: ziehen · Zoom: Mausrad · Raum abgedunkelt</div>');
       const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = !mat.transparent; scene.add(m); return m; };
@@ -254,6 +255,8 @@ ${FRAUN.slice().sort((a, b) => b[1] - a[1]).map(l => `<tr><td>${l[0]}</td><td>${
       // farbiger Lichtfächer vom Gitter zum Schirm (immer sichtbar)
       const fp = [], fc = []; for (let nm = 400; nm < 700; nm += 6) { const [r, g, b] = lamRGB(nm + 3); fp.push(-0.06, Y, 0, -0.06 + D, Y, -xOf(nm) * D / A, -0.06 + D, Y, -xOf(nm + 6) * D / A); for (let k = 0; k < 3; k++) fc.push(r / 255, g / 255, b / 255); }
       const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3)); fg.setAttribute('color', new THREE.Float32BufferAttribute(fc, 3)); scene.add(new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.13, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })));
+      // VR
+      pult(lab, { x: -0.38, z: 0.17, titel: 'Lichtquelle und Vergleich', teile: [{ art: 'wahl', name: 'Lichtquelle', text: 'Quelle', an: segQ }, { art: 'wahl', name: 'Vergleichsspektrum', text: 'Vergleich', an: segC }, { art: 'taste', name: 'Linie übernehmen', text: 'Linie', farbe: 0x2f7d46, tu: seite('Linie übernehmen') }] });
       const off = lab.onFrame((dt, t) => {
         naFlame.feuer.zeit(t); scene.userData.spiegel.visible = S.src === 'sun';
         if (ver !== S.ver) { ver = S.ver; const g = cv.getContext('2d'); const tmp = document.createElement('canvas'); tmp.width = 1024; tmp.height = 64; paint(tmp, NM0, NM1, S.src); g.save(); g.translate(1024, 0); g.scale(-1, 1); g.drawImage(tmp, 0, 0); g.restore(); tex.needsUpdate = true;

@@ -6,12 +6,14 @@
 //  · gerundete Kanten für alle Quader und Zylinder, feine Oberflächenstruktur
 //  · drei Stufen: 2 voll, 1 mittel, 0 sparsam – die Stufe sinkt von selbst, wenn das Bild ruckelt
 // ============================================================================
+import { BRILLE, inBrille } from './brille.js';
 const basis = new URL('../../raum/', import.meta.url).href;
 export const RAUM = { min: [-3.6, -0.9, -1.9], max: [3.6, 2.3, 4.5], auge: [0, 0.35, 0] };
 
 const arg = new URLSearchParams(location.search).get('qualitaet');
 const klein = matchMedia('(pointer:coarse)').matches || (navigator.hardwareConcurrency || 8) <= 4;
-let STUFE = arg != null ? Math.max(0, Math.min(2, +arg)) : klein ? 1 : 2;
+// im Browser einer VR-Brille richtet sich schon das flache Bild nach dem Gerät
+let STUFE = arg != null ? Math.max(0, Math.min(2, +arg)) : inBrille ? (BRILLE.stufe > 1 ? 1 : 0) : klein ? 1 : 2;
 export const stufe = () => STUFE;
 
 // ---------------------------------------------------------------- Kanten
@@ -57,11 +59,18 @@ export function weicheSchatten(THREE) {
   const f = `
 	float slIGN(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
 	float slWeich(sampler2D m, vec2 uv, float z, vec2 size, float rad){
+	#ifdef SL_VR
+		// VR: festes Muster ohne Rauschen (sonst flimmert es, weil jedes Auge ein anderes Korn sieht)
+		vec2 p=uv*size-.5, f=fract(p), b0=(floor(p)+.5)/size, t1=1./size; float s=0.;
+		for(int y=-1;y<=2;y++) for(int x=-1;x<=2;x++){ float wx=x==-1?1.-f.x:x==2?f.x:1., wy=y==-1?1.-f.y:y==2?f.y:1.; s+=wx*wy*texture2DCompare(m,b0+vec2(float(x),float(y))*t1,z); }
+		return s/9.;
+	#else
 		float a=slIGN(gl_FragCoord.xy)*6.2831853, bl=0., n=0.; vec2 q=vec2(rad*.0055);
 		for(int i=0;i<8;i++){ float r=sqrt((float(i)+.5)/8.), t=a+float(i)*2.3999632; float d=unpackRGBAToDepth(texture2D(m,uv+vec2(cos(t),sin(t))*r*q)); if(d<z){ bl+=d; n+=1.; } }
 		if(n<.5) return 1.; bl/=n; float w=clamp(((1.-bl+.059)/(1.-z+.059)-1.)*.085*rad,1.2/size.x,.012), s=0.;
 		for(int i=0;i<18;i++){ float r=sqrt((float(i)+.5)/18.), t=a+float(i)*2.3999632; s+=texture2DCompare(m,uv+vec2(cos(t),sin(t))*r*w,z); }
 		return s/18.;
+	#endif
 	}
 	float getShadow(`;
   let s = C.shadowmap_pars_fragment.replace(/\n?\s*float getShadow\(/, f);
@@ -78,9 +87,13 @@ function feinschliff(sh) {
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 slP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nslP=position;');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 slP;' + RAUSCH)
     .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-      { float gross=slN(slP*38.)*.6+slN(slP*95.)*.4; roughnessFactor=clamp(roughnessFactor*mix(.9,1.12,gross),.05,1.); }`)
+      #ifndef SL_VR
+      { float gross=slN(slP*38.)*.6+slN(slP*95.)*.4; roughnessFactor=clamp(roughnessFactor*mix(.9,1.12,gross),.05,1.); }
+      #endif`)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      { float px=length(fwidth(slP)); float k=(1.-metalness*.75)*smoothstep(.0011,.0002,px)*.11; if(k>.001){ vec3 q=slP*1500.; float n0=slN(q); vec3 gr=vec3(slN(q+vec3(.6,0,0))-n0,slN(q+vec3(0,.6,0))-n0,slN(q+vec3(0,0,.6))-n0); normal=normalize(normal+k*gr); } }`);
+      #ifndef SL_VR
+      { float px=length(fwidth(slP)); float k=(1.-metalness*.75)*smoothstep(.0011,.0002,px)*.11; if(k>.001){ vec3 q=slP*1500.; float n0=slN(q); vec3 gr=vec3(slN(q+vec3(.6,0,0))-n0,slN(q+vec3(0,.6,0))-n0,slN(q+vec3(0,0,.6))-n0); normal=normalize(normal+k*gr); } }
+      #endif`);
 }
 export function veredeln(THREE, scene, maxAni) {
   scene.traverse(o => {
@@ -93,6 +106,24 @@ export function veredeln(THREE, scene, maxAni) {
     }
     const m = Array.isArray(o.material) ? o.material[0] : o.material;
     if (o.isMesh && !o.userData.slSchatten) { o.userData.slSchatten = true; if (m?.isMeshStandardMaterial && !m.transparent && !o.userData.ohneSchatten && (m.emissiveIntensity === 1 && m.emissive.getHex() === 0)) o.castShadow = o.receiveShadow = true; }
+  });
+}
+
+// ---------------------------------------------------------------- VR: ohne den mehrstufigen Bildaufbau direkt in die Brille zeichnen
+// Filmtonung und Farbraum rechnet dann jedes Material selbst. Leuchtendes (addierend gemischt) wird dabei gedämpft,
+// weil die Brille im fertigen Farbraum mischt und sonst alles überstrahlt. Außerhalb von VR sind die Zusätze wirkungslos.
+const AUS = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n', DAMPF = '\n{ if(linearToOutputTexel(vec4(.5)).r>.6) gl_FragColor.rgb=pow(max(gl_FragColor.rgb,vec3(0.)),vec3(1.45)); }\n';
+export function vrStoffe(THREE, scene, an, ausser) {
+  scene.traverse(o => {
+    if (!o.material) return; for (let p = o; p; p = p.parent) if (p === ausser) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (an && !m.userData.slAus) { m.userData.slAus = true; const add = m.blending === THREE.AdditiveBlending;
+        if (m.isShaderMaterial) { if (!/colorspace_fragment/.test(m.fragmentShader)) { const i = m.fragmentShader.lastIndexOf('}'); m.fragmentShader = m.fragmentShader.slice(0, i) + AUS + (add ? DAMPF : '') + '}'; m.needsUpdate = true; } }
+        else if (add && !Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile')) { m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <colorspace_fragment>', '#include <colorspace_fragment>' + DAMPF); }; m.customProgramCacheKey = () => 'slDampf'; } }
+      if (!!m.userData.slVR === an) continue; m.userData.slVR = an;
+      if (an) { m.userData.slTon = m.toneMapped; m.toneMapped = true; m.defines = Object.assign(m.defines || {}, { SL_VR: 1 }); } else { m.toneMapped = m.userData.slTon; if (m.defines) delete m.defines.SL_VR; }
+      m.needsUpdate = true;
+    }
   });
 }
 
@@ -116,7 +147,11 @@ export async function raum(THREE, renderer, scene, [mx, mz] = [0, 0]) {
     fragmentShader: `uniform sampler2D t; uniform vec3 auge; uniform float hell,weich; varying vec3 w;
       vec3 hol(vec2 u,float l){ vec3 c=pow(textureLod(t,u,l).rgb,vec3(2.2)); c=min(c,vec3(.985)); return .5*c/(1.-c); }
       void main(){ vec3 d=normalize(w-auge); vec2 u=vec2(atan(d.z,d.x)*.15915494+.5,asin(clamp(d.y,-1.,1.))*.31830989+.5); vec2 e=vec2(.0011,.0022)*weich*.5; vec3 c=vec3(0.);
+        #ifdef SL_VR
+        c=hol(u,weich*.5)*8.;
+        #else
         for(int i=0;i<8;i++){ float a=float(i)*2.3999632, r=sqrt((float(i)+.5)/8.); c+=hol(u+vec2(cos(a),sin(a))*r*e,weich*.6); }
+        #endif
         gl_FragColor=vec4(c/8.*hell,1.); }` });
   const m = new THREE.Mesh(new THREE.BoxGeometry(s.x, s.y, s.z), mat); m.position.copy(a).add(b).multiplyScalar(.5); m.position.x += mx; m.position.z += mz; m.userData.slSchatten = true; m.renderOrder = -10; scene.add(m);
   scene.environment = env.texture; scene.background = new THREE.Color(0x07090a);
@@ -158,7 +193,7 @@ export function tisch(THREE, renderer, scene, [w, d], ani) {
     renderer.setRenderTarget(spiegel); renderer.clear(); renderer.render(scene, vk); renderer.setRenderTarget(null);
     gr.visible = true; renderer.shadowMap.autoUpdate = auto;
   }
-  return { gr, mat, u, spiegel, rendern, dispose() { spiegel.dispose(); col.dispose(); nr.dispose(); } };
+  return { gr, w, d, mat, u, spiegel, rendern, dispose() { spiegel.dispose(); col.dispose(); nr.dispose(); } };
 }
 
 // ---------------------------------------------------------------- Bildaufbau

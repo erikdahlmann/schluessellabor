@@ -4,6 +4,7 @@
 //  Übergang zwischen zwei Energieniveaus: E_Ph = h·f = h·c/λ = E_oben − E_unten.
 //  Modell: Energieniveauschema mit Übergängen und ausgesandten Photonen.
 // ============================================================================
+import { taster, vorrat, seite, plus, schildchen } from '../js/lib/griffe.js';
 import { viewHost } from '../js/lib/views.js';
 import { vertiefung, zuordnung } from '../js/lib/beobachten.js';
 import { bildsammlung, leinwand, lineal } from '../js/lib/foto.js';
@@ -336,7 +337,7 @@ ${LAMPS.map(L => `<tr><td>${L.name}</td><td>${L.lines.map(l => String(l.nm).repl
     async function view3d(box, MM) {
       const { createLab, mats, label, glowPool } = await import('../js/lib/lab3d.js');
       const G3 = await import('../js/lib/geraete.js');
-      const lab = await createLab(box, { cam: [-0.42, 0.5, 0.86], target: [0.14, 0.12, 0.02], table: [2.4, 1.9], mitte: [0.25, 0], bloom: [1.0, 0.5, 0.75], room: 0.15, minDist: 0.2, maxDist: 3.5, fov: 40 });
+      const lab = await createLab(box, { vr: { x: -0.05, vorn: 0.32 }, cam: [-0.42, 0.5, 0.86], target: [0.14, 0.12, 0.02], table: [2.4, 1.9], mitte: [0.25, 0], bloom: [1.0, 0.5, 0.75], room: 0.15, minDist: 0.2, maxDist: 3.5, fov: 40 });
       const { THREE, scene } = lab; const M = mats(THREE);
       box.insertAdjacentHTML('beforeend', '<div class="hint">Drehen: ziehen · Zoom: Mausrad · Gemessen wird im 2D-Aufbau</div>');
       const YB = 0.16, XG = 0.0, SW = 1.6;
@@ -372,6 +373,10 @@ ${LAMPS.map(L => `<tr><td>${L.name}</td><td>${L.lines.map(l => String(l.nm).repl
       const lB = label(THREE, 'Modell: Energieniveaus und Übergänge', { color: '#c7b6ff', size: 0.018 }); lB.position.set(0.02, 0.535, -0.32); scene.add(lB);
       const phPool = glowPool(THREE, scene, 30, 0xffffff, 0.014); const phs = [];
       let ver = -1, lastEv = 0;
+      // VR: Lampen in das Gehäuse einsetzen, einschalten, Schirm schieben
+      vorrat(lab, { x: -0.2, z: 0.21, text: 'Spektrallampen', an: sL, je: 8, raster: 0.04, teile: LAMP_LIST.map(L => ({ v: L.id, name: L.name, punkt: [0, 0.03, 0], bau: T => { const g = new T.Group(), q = new T.Mesh(new T.CapsuleGeometry(0.008, 0.03, 8, 20), new T.MeshStandardMaterial({ color: 0xc4d0d4, roughness: 0.12, metalness: 0.2 })), s = new T.Mesh(new T.CylinderGeometry(0.0085, 0.0085, 0.014, 24), M.brass), t = schildchen(T, L.short || L.name, { h: 0.009 }); q.position.y = 0.035; s.position.y = 0.007; const m = Math.min(1, 0.036 / t.userData.breit); t.scale.setScalar(m); t.position.set(0, 0.0005, 0.017); t.rotation.x = -Math.PI / 2; g.add(q, s, t); return g; } })), ziel: () => new THREE.Vector3(-0.33, YB, 0.03), zielname: 'In das Gehäuse einsetzen', r: 0.1 });
+      taster(lab, lampG, { p: [-0.02, 0.07, 0.051], name: 'Lampe', text: 'Ein / Aus', an: cOn }); taster(lab, lampG, { p: [0.022, 0.07, 0.051], name: 'Spektrum aufnehmen', text: 'Bild', farbe: 0x2f7d46, tu: seite('Spektrum aufnehmen') });
+      lab.griff({ art: 'schieb', obj: screen, punkt: [0, 0.1, 0.12], r: 0.03, name: 'Schirm schieben', an: sA, achse: [1, 0, 0], jeM: 1 });
       const off = lab.onFrame((dt, t) => {
         const model = MM.model, [r, g, b] = mixColor(S.lamp), col = new THREE.Color(r / 255, g / 255, b / 255), XSc = XG + S.a;
         stepEvents(dt, t);

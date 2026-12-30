@@ -4,6 +4,7 @@
 //  Intensität: I(α) = cos²(π·g·sinα/λ) · sinc²(π·b·sinα/λ),  sinα = x/√(x²+a²)
 //  Gemessen wird mit zwei verschiebbaren Markern auf dem Schirm (wie mit dem Lineal).
 // ============================================================================
+import { pult, vorrat, seite } from '../js/lib/griffe.js';
 import { viewHost } from '../js/lib/views.js';
 import { bildsammlung, leinwand, lineal } from '../js/lib/foto.js';
 import { vertiefung, zuordnung } from '../js/lib/beobachten.js';
@@ -366,7 +367,7 @@ export default {
     async function view3d(box, MM) {
       const { createLab, mats, label } = await import('../js/lib/lab3d.js');
       const G3 = await import('../js/lib/geraete.js');
-      const lab = await createLab(box, { cam: [1.3, 0.9, 2.1], target: [1.35, 0.15, 0], table: [5.5, 1.3], mitte: [2.35, 0], anflug: false, bloom: [1.0, 0.45, 0.8], room: 0.25, minDist: 0.2, maxDist: 5, fov: 36 });
+      const lab = await createLab(box, { vr: { x: 0.3, vorn: 0.3 }, cam: [1.3, 0.9, 2.1], target: [1.35, 0.15, 0], table: [5.5, 1.3], mitte: [2.35, 0], anflug: false, bloom: [1.0, 0.45, 0.8], room: 0.25, minDist: 0.2, maxDist: 5, fov: 36 });
       const { THREE, scene } = lab; const M = mats(THREE);
       box.insertAdjacentHTML('beforeend', '<div class="hint">Drehen: ziehen · Zoom: Mausrad · Gemessen wird im 2D-Aufbau</div><div class="hud hud3d"><button class="btn small" data-v="total">Gesamt</button><button class="btn small" data-v="screen">Schirm</button><button class="btn small" data-v="slit">Spalt</button></div>');
       const YB = 0.16, XS = 0.25; // Strahlhöhe, Spaltposition
@@ -428,6 +429,11 @@ export default {
           sg.fillStyle = grd; sg.fillRect(i, 0, 1, 256);
         }
       }
+      // VR: Spaltblende stecken, Schirm auf der Schiene schieben, Laser schalten
+      vorrat(lab, { x: XS + 0.02, z: 0.2, text: 'Doppelspalte', an: sG, teile: SLITS.map(g => ({ v: g, text: `g = ${fmt(g * 1e3, 1)} mm`, name: `Doppelspalt g = ${fmt(g * 1e3, 1)} mm` })), ziel: () => new THREE.Vector3(XS, YB, 0), zielname: 'In den Halter stecken' });
+      pult(lab, { x: -0.07, z: 0.19, titel: 'Laser', teile: [{ art: 'taste', name: 'Laser', text: 'Ein / Aus', an: cOn }, { art: 'wahl', name: 'Lichtquelle', text: 'Farbe', an: sLas }, { art: 'wahl', name: 'Einzelne Photonen', text: 'Photonen', an: sRate }] });
+      pult(lab, { x: 0.52, z: 0.19, titel: 'Aufnahme', teile: [{ art: 'taste', name: 'Schirmbild aufnehmen', text: 'Bild', tu: seite('Schirmbild aufnehmen') }, { art: 'dreh', name: 'Schirmabstand a', text: 'Abstand a', an: sA }] });
+      lab.griff({ art: 'schieb', obj: screen, punkt: [0, 0.056, 0.1], r: 0.03, name: 'Schirm schieben', an: sA, achse: [1, 0, 0], jeM: 1 });
       const off = lab.onFrame((dt, t) => {
         const [r, g, b] = rgb(), col = new THREE.Color(r / 255, g / 255, b / 255), model = MM.model, isDark = model && S.photonRate > 0;
         const XSc = XS + S.a;
